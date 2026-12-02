@@ -101,6 +101,7 @@ spec:
               - name: SMTP_STARTTLS
                 value: "false"
   pollingInterval: 10
+  minReplicaCount: 0
   maxReplicaCount: 5
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
