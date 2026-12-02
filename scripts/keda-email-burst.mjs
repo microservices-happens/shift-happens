@@ -17,6 +17,7 @@ const VHOST = process.env.RABBIT_VHOST ?? 'shift-happens';
 const EXCHANGE = process.env.RABBIT_EXCHANGE ?? 'shift-happens.events';
 const ROUTING_KEY = 'notification.email.requested.v1';
 const CONCURRENCY = Number(process.env.BURST_CONCURRENCY ?? 20);
+const SUBJECT = process.env.BURST_SUBJECT ?? 'KEDA burst';
 
 const auth = `Basic ${Buffer.from(`${USER}:${PASSWORD}`).toString('base64')}`;
 
@@ -32,7 +33,7 @@ async function publish(index) {
     causationId: null,
     data: {
       to: `burst-${index}@example.com`,
-      subject: `KEDA burst ${index}`,
+      subject: `${SUBJECT} ${index}`,
       body: 'Hello from the KEDA burst generator',
     },
   };
@@ -50,6 +51,7 @@ async function publish(index) {
     }
   );
   if (!response.ok) throw new Error(`publish failed: HTTP ${response.status} ${await response.text()}`);
+  if (!(await response.json()).routed) throw new Error('Email request was not routed to a queue');
 }
 
 async function main() {
