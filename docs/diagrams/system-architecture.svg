@@ -1,0 +1,223 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1110" viewBox="0 0 1700 1110" font-family="Helvetica, Arial, 'Liberation Sans', sans-serif" fill="#000000">
+<title>System architecture (logical view)</title>
+<rect width="1700" height="1110" fill="#ffffff"/>
+<defs>
+<marker id="end-http" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 Z" fill="#6c8ebf"/></marker>
+<marker id="start-http" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M10,0 L0,5 L10,10 Z" fill="#6c8ebf"/></marker>
+<marker id="end-event" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 Z" fill="#b85450"/></marker>
+<marker id="start-event" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M10,0 L0,5 L10,10 Z" fill="#b85450"/></marker>
+<marker id="end-data" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 Z" fill="#9673a6"/></marker>
+<marker id="start-data" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M10,0 L0,5 L10,10 Z" fill="#9673a6"/></marker>
+<marker id="end-external" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 Z" fill="#666666"/></marker>
+<marker id="start-external" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M10,0 L0,5 L10,10 Z" fill="#666666"/></marker>
+</defs>
+<rect x="458" y="328" width="404" height="260" rx="8" fill="none" stroke="#82b366" stroke-width="1.3" stroke-dasharray="6 4"/>
+<text xml:space="preserve" x="660.0" y="346.4" font-size="12" text-anchor="middle"><tspan font-weight="bold">Scheduling service (CQRS)</tspan></text>
+<rect x="878" y="328" width="404" height="260" rx="8" fill="none" stroke="#82b366" stroke-width="1.3" stroke-dasharray="6 4"/>
+<text xml:space="preserve" x="1080.0" y="346.4" font-size="12" text-anchor="middle"><tspan font-weight="bold">Leave service (CQRS)</tspan></text>
+<rect x="40" y="770" width="345" height="320" rx="8" fill="#ffffff" stroke="#b3b3b3" stroke-width="1.3"/>
+<rect x="420" y="925" width="1240" height="165" rx="8" fill="#ffffff" stroke="#b3b3b3" stroke-width="1.3"/>
+<text xml:space="preserve" x="434.0" y="951.4" font-size="13" text-anchor="start"><tspan font-weight="bold">Data </tspan><tspan font-weight="bold">ownership. </tspan>Each service owns its database; no database is shared. Scheduling and Leave each run as a command role (write model) and a query role (read model built from events). Services that publish</text>
+<text xml:space="preserve" x="434.0" y="967.6" font-size="13" text-anchor="start">events write them through a transactional outbox, in the same transaction as the state change.</text>
+<text xml:space="preserve" x="434.0" y="983.9" font-size="13" text-anchor="start"></text>
+<text xml:space="preserve" x="434.0" y="1000.1" font-size="13" text-anchor="start"><tspan font-weight="bold">Integration. </tspan>Business data moves between services only as RabbitMQ events. The only HTTP call between services is the JWKS fetch: each service downloads Identity&#x27;s public key once and caches it.</text>
+<text xml:space="preserve" x="434.0" y="1016.4" font-size="13" text-anchor="start"></text>
+<text xml:space="preserve" x="434.0" y="1032.6" font-size="13" text-anchor="start"><tspan font-weight="bold">Security. </tspan>Identity issues RS256 JWTs. Every service validates the token and enforces the role rules itself. The gateway only terminates TLS and routes requests; it does not authenticate.</text>
+<path d="M116.0,444 L116.0,478" fill="none" stroke="#9673a6" stroke-width="1.6" marker-end="url(#end-data)"/>
+<path d="M326.0,444 L326.0,478" fill="none" stroke="#9673a6" stroke-width="1.6" marker-end="url(#end-data)"/>
+<path d="M546.0,444 L546.0,478" fill="none" stroke="#9673a6" stroke-width="1.6" marker-end="url(#end-data)"/>
+<path d="M741.0,444 L741.0,478" fill="none" stroke="#9673a6" stroke-width="1.6" marker-end="url(#end-data)"/>
+<path d="M966.0,444 L966.0,478" fill="none" stroke="#9673a6" stroke-width="1.6" marker-end="url(#end-data)"/>
+<path d="M1161.0,444 L1161.0,478" fill="none" stroke="#9673a6" stroke-width="1.6" marker-end="url(#end-data)"/>
+<path d="M1376.0,444 L1376.0,478" fill="none" stroke="#9673a6" stroke-width="1.6" marker-end="url(#end-data)"/>
+<path d="M1576.0,444 L1576.0,478" fill="none" stroke="#9673a6" stroke-width="1.6" marker-end="url(#end-data)"/>
+<path d="M209,444 L209,668" fill="none" stroke="#b85450" stroke-width="1.6" stroke-dasharray="6 4" marker-start="url(#start-event)"/>
+<path d="M419,444 L419,668" fill="none" stroke="#b85450" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#end-event)"/>
+<path d="M639,444 L639,668" fill="none" stroke="#b85450" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#end-event)" marker-start="url(#start-event)"/>
+<path d="M834,444 L834,668" fill="none" stroke="#b85450" stroke-width="1.6" stroke-dasharray="6 4" marker-start="url(#start-event)"/>
+<path d="M1059,444 L1059,668" fill="none" stroke="#b85450" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#end-event)" marker-start="url(#start-event)"/>
+<path d="M1254,444 L1254,668" fill="none" stroke="#b85450" stroke-width="1.6" stroke-dasharray="6 4" marker-start="url(#start-event)"/>
+<path d="M1464,444 L1464,668" fill="none" stroke="#b85450" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#end-event)" marker-start="url(#start-event)"/>
+<path d="M1649,444 L1649,668" fill="none" stroke="#b85450" stroke-width="1.6" stroke-dasharray="6 4" marker-start="url(#start-event)"/>
+<path d="M850,283 L850,306 L132.5,306 L132.5,362" fill="none" stroke="#6c8ebf" stroke-width="1.6" marker-end="url(#end-http)"/>
+<path d="M850,283 L850,306 L342.5,306 L342.5,362" fill="none" stroke="#6c8ebf" stroke-width="1.6" marker-end="url(#end-http)"/>
+<path d="M850,283 L850,306 L562.5,306 L562.5,362" fill="none" stroke="#6c8ebf" stroke-width="1.6" marker-end="url(#end-http)"/>
+<path d="M850,283 L850,306 L757.5,306 L757.5,362" fill="none" stroke="#6c8ebf" stroke-width="1.6" marker-end="url(#end-http)"/>
+<path d="M850,283 L850,306 L982.5,306 L982.5,362" fill="none" stroke="#6c8ebf" stroke-width="1.6" marker-end="url(#end-http)"/>
+<path d="M850,283 L850,306 L1177.5,306 L1177.5,362" fill="none" stroke="#6c8ebf" stroke-width="1.6" marker-end="url(#end-http)"/>
+<path d="M850,283 L850,306 L1390.0,306 L1390.0,362" fill="none" stroke="#6c8ebf" stroke-width="1.6" marker-end="url(#end-http)"/>
+<path d="M850,283 L850,306 L1582.5,306 L1582.5,362" fill="none" stroke="#6c8ebf" stroke-width="1.6" marker-end="url(#end-http)"/>
+<path d="M850,160 L850,205" fill="none" stroke="#6c8ebf" stroke-width="1.6" marker-end="url(#end-http)"/>
+<path d="M680,129 L340,129" fill="none" stroke="#666666" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#end-external)"/>
+<path d="M72,362 L72,160" fill="none" stroke="#666666" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#end-external)"/>
+<path d="M600,853.0 L552,853.0" fill="none" stroke="#9673a6" stroke-width="1.6" marker-end="url(#end-data)"/>
+<path d="M800,853.0 L860,853.0" fill="none" stroke="#666666" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#end-external)"/>
+<path d="M700,812 L700,734" fill="none" stroke="#b85450" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#end-event)" marker-start="url(#start-event)"/>
+<path d="M1295,812 L1295,734" fill="none" stroke="#b85450" stroke-width="1.6" stroke-dasharray="6 4" marker-start="url(#start-event)"/>
+<path d="M1400,853.0 L1460,853.0" fill="none" stroke="#666666" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#end-external)"/>
+<path d="M54,980.5 L86,980.5" fill="none" stroke="#6c8ebf" stroke-width="1.6" marker-end="url(#end-http)"/>
+<path d="M54,1005.5 L86,1005.5" fill="none" stroke="#b85450" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#end-event)"/>
+<path d="M54,1030.5 L86,1030.5" fill="none" stroke="#9673a6" stroke-width="1.6" marker-end="url(#end-data)"/>
+<path d="M54,1055.5 L86,1055.5" fill="none" stroke="#666666" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#end-external)"/>
+<text xml:space="preserve" x="850.0" y="42.1" font-size="22" text-anchor="middle"><tspan font-weight="bold">Shift Happens: system architecture (logical view)</tspan></text>
+<text xml:space="preserve" x="850.0" y="68.2" font-size="13" text-anchor="middle">Components, data ownership and communication. Where the components run (Docker Compose, Kubernetes, Azure) is shown in the deployment diagrams in section 3.</text>
+<rect x="680" y="98" width="340" height="62" rx="8" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.3"/>
+<text xml:space="preserve" x="850.0" y="126.0" font-size="14" text-anchor="middle"><tspan font-weight="bold">Frontend (React SPA)</tspan></text>
+<text xml:space="preserve" x="850.0" y="141.7" font-size="12" text-anchor="middle">runs in the browser · Employee, Manager, Administrator</text>
+<rect x="40" y="98" width="300" height="62" rx="8" fill="#f5f5f5" stroke="#666666" stroke-width="1.3"/>
+<text xml:space="preserve" x="190.0" y="126.0" font-size="14" text-anchor="middle"><tspan font-weight="bold">External OIDC providers</tspan></text>
+<text xml:space="preserve" x="190.0" y="141.7" font-size="12" text-anchor="middle">Google · GitHub · Keycloak</text>
+<rect x="560" y="205" width="580" height="78" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1.3"/>
+<text xml:space="preserve" x="850.0" y="233.6" font-size="14" text-anchor="middle"><tspan font-weight="bold">API gateway (Caddy)</tspan></text>
+<text xml:space="preserve" x="850.0" y="249.2" font-size="12" text-anchor="middle">Single entry point: TLS termination and routing by path</text>
+<text xml:space="preserve" x="850.0" y="264.1" font-size="12" text-anchor="middle">No authentication and no business logic</text>
+<rect x="40" y="362" width="185" height="82" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.3"/>
+<text xml:space="preserve" x="132.5" y="392.6" font-size="14" text-anchor="middle"><tspan font-weight="bold">Identity</tspan></text>
+<text xml:space="preserve" x="132.5" y="408.1" font-size="12" text-anchor="middle">Login · OAuth 2.0 / OIDC</text>
+<text xml:space="preserve" x="132.5" y="423.1" font-size="12" text-anchor="middle">Issues RS256 JWTs (JWKS)</text>
+<rect x="250" y="362" width="185" height="82" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.3"/>
+<text xml:space="preserve" x="342.5" y="392.6" font-size="14" text-anchor="middle"><tspan font-weight="bold">Workforce</tspan></text>
+<text xml:space="preserve" x="342.5" y="408.1" font-size="12" text-anchor="middle">Employees · contracts</text>
+<text xml:space="preserve" x="342.5" y="423.1" font-size="12" text-anchor="middle">Departments · job roles</text>
+<rect x="470" y="362" width="185" height="82" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.3"/>
+<text xml:space="preserve" x="562.5" y="392.6" font-size="14" text-anchor="middle"><tspan font-weight="bold">command</tspan></text>
+<text xml:space="preserve" x="562.5" y="408.1" font-size="12" text-anchor="middle">Shifts · assignments</text>
+<text xml:space="preserve" x="562.5" y="423.1" font-size="12" text-anchor="middle">Swaps · saga participant</text>
+<rect x="665" y="362" width="185" height="82" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.3"/>
+<text xml:space="preserve" x="757.5" y="392.6" font-size="14" text-anchor="middle"><tspan font-weight="bold">query</tspan></text>
+<text xml:space="preserve" x="757.5" y="408.1" font-size="12" text-anchor="middle">Schedule views</text>
+<text xml:space="preserve" x="757.5" y="423.1" font-size="12" text-anchor="middle">incl. AI suggestions</text>
+<rect x="890" y="362" width="185" height="82" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.3"/>
+<text xml:space="preserve" x="982.5" y="392.6" font-size="14" text-anchor="middle"><tspan font-weight="bold">command</tspan></text>
+<text xml:space="preserve" x="982.5" y="408.1" font-size="12" text-anchor="middle">Requests · approvals · ledger</text>
+<text xml:space="preserve" x="982.5" y="423.1" font-size="12" text-anchor="middle">Saga orchestrator</text>
+<rect x="1085" y="362" width="185" height="82" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.3"/>
+<text xml:space="preserve" x="1177.5" y="392.6" font-size="14" text-anchor="middle"><tspan font-weight="bold">query</tspan></text>
+<text xml:space="preserve" x="1177.5" y="408.1" font-size="12" text-anchor="middle">Leave reads</text>
+<text xml:space="preserve" x="1177.5" y="423.1" font-size="12" text-anchor="middle">Requests · ledger · overview</text>
+<rect x="1300" y="362" width="180" height="82" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.3"/>
+<text xml:space="preserve" x="1390.0" y="392.6" font-size="14" text-anchor="middle"><tspan font-weight="bold">Notification</tspan></text>
+<text xml:space="preserve" x="1390.0" y="408.1" font-size="12" text-anchor="middle">In-app notifications</text>
+<text xml:space="preserve" x="1390.0" y="423.1" font-size="12" text-anchor="middle">Requests e-mails</text>
+<rect x="1500" y="362" width="165" height="82" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.3"/>
+<text xml:space="preserve" x="1582.5" y="392.6" font-size="14" text-anchor="middle"><tspan font-weight="bold">Audit</tspan></text>
+<text xml:space="preserve" x="1582.5" y="408.1" font-size="12" text-anchor="middle">Append-only log</text>
+<text xml:space="preserve" x="1582.5" y="423.1" font-size="12" text-anchor="middle">of business events</text>
+<path d="M50,490 C50,474.0 182,474.0 182,490 L182,548 C182,564.0 50,564.0 50,548 Z" fill="#e1d5e7" stroke="#9673a6" stroke-width="1.3"/>
+<path d="M50,490 C50,502 182,502 182,490" fill="none" stroke="#9673a6" stroke-width="1.3"/>
+<text xml:space="preserve" x="116.0" y="519.9" font-size="12" text-anchor="middle"><tspan font-weight="bold">Identity DB</tspan></text>
+<text xml:space="preserve" x="116.0" y="534.9" font-size="12" text-anchor="middle">PostgreSQL</text>
+<path d="M260,490 C260,474.0 392,474.0 392,490 L392,548 C392,564.0 260,564.0 260,548 Z" fill="#e1d5e7" stroke="#9673a6" stroke-width="1.3"/>
+<path d="M260,490 C260,502 392,502 392,490" fill="none" stroke="#9673a6" stroke-width="1.3"/>
+<text xml:space="preserve" x="326.0" y="519.9" font-size="12" text-anchor="middle"><tspan font-weight="bold">Workforce DB</tspan></text>
+<text xml:space="preserve" x="326.0" y="534.9" font-size="12" text-anchor="middle">PostgreSQL</text>
+<path d="M480,490 C480,474.0 612,474.0 612,490 L612,548 C612,564.0 480,564.0 480,548 Z" fill="#e1d5e7" stroke="#9673a6" stroke-width="1.3"/>
+<path d="M480,490 C480,502 612,502 612,490" fill="none" stroke="#9673a6" stroke-width="1.3"/>
+<text xml:space="preserve" x="546.0" y="519.9" font-size="12" text-anchor="middle"><tspan font-weight="bold">Write model</tspan></text>
+<text xml:space="preserve" x="546.0" y="534.9" font-size="12" text-anchor="middle">PostgreSQL</text>
+<path d="M675,490 C675,474.0 807,474.0 807,490 L807,548 C807,564.0 675,564.0 675,548 Z" fill="#e1d5e7" stroke="#9673a6" stroke-width="1.3"/>
+<path d="M675,490 C675,502 807,502 807,490" fill="none" stroke="#9673a6" stroke-width="1.3"/>
+<text xml:space="preserve" x="741.0" y="519.9" font-size="12" text-anchor="middle"><tspan font-weight="bold">Read model</tspan></text>
+<text xml:space="preserve" x="741.0" y="534.9" font-size="12" text-anchor="middle">MongoDB</text>
+<path d="M900,490 C900,474.0 1032,474.0 1032,490 L1032,548 C1032,564.0 900,564.0 900,548 Z" fill="#e1d5e7" stroke="#9673a6" stroke-width="1.3"/>
+<path d="M900,490 C900,502 1032,502 1032,490" fill="none" stroke="#9673a6" stroke-width="1.3"/>
+<text xml:space="preserve" x="966.0" y="519.9" font-size="12" text-anchor="middle"><tspan font-weight="bold">Write model</tspan></text>
+<text xml:space="preserve" x="966.0" y="534.9" font-size="12" text-anchor="middle">PostgreSQL</text>
+<path d="M1095,490 C1095,474.0 1227,474.0 1227,490 L1227,548 C1227,564.0 1095,564.0 1095,548 Z" fill="#e1d5e7" stroke="#9673a6" stroke-width="1.3"/>
+<path d="M1095,490 C1095,502 1227,502 1227,490" fill="none" stroke="#9673a6" stroke-width="1.3"/>
+<text xml:space="preserve" x="1161.0" y="519.9" font-size="12" text-anchor="middle"><tspan font-weight="bold">Read model</tspan></text>
+<text xml:space="preserve" x="1161.0" y="534.9" font-size="12" text-anchor="middle">MongoDB</text>
+<path d="M1310,490 C1310,474.0 1442,474.0 1442,490 L1442,548 C1442,564.0 1310,564.0 1310,548 Z" fill="#e1d5e7" stroke="#9673a6" stroke-width="1.3"/>
+<path d="M1310,490 C1310,502 1442,502 1442,490" fill="none" stroke="#9673a6" stroke-width="1.3"/>
+<text xml:space="preserve" x="1376.0" y="519.9" font-size="12" text-anchor="middle"><tspan font-weight="bold">Notification DB</tspan></text>
+<text xml:space="preserve" x="1376.0" y="534.9" font-size="12" text-anchor="middle">PostgreSQL</text>
+<path d="M1510,490 C1510,474.0 1642,474.0 1642,490 L1642,548 C1642,564.0 1510,564.0 1510,548 Z" fill="#e1d5e7" stroke="#9673a6" stroke-width="1.3"/>
+<path d="M1510,490 C1510,502 1642,502 1642,490" fill="none" stroke="#9673a6" stroke-width="1.3"/>
+<text xml:space="preserve" x="1576.0" y="519.9" font-size="12" text-anchor="middle"><tspan font-weight="bold">Audit DB</tspan></text>
+<text xml:space="preserve" x="1576.0" y="534.9" font-size="12" text-anchor="middle">PostgreSQL</text>
+<polygon points="38,668 1662,668 1688,701.0 1662,734 38,734 12,701.0" fill="#f8cecc" stroke="#b85450" stroke-width="1.3"/>
+<text xml:space="preserve" x="850.0" y="698.0" font-size="14" text-anchor="middle"><tspan font-weight="bold">RabbitMQ event bus</tspan></text>
+<text xml:space="preserve" x="850.0" y="713.6" font-size="12" text-anchor="middle">topic exchange shift-happens.events · routing key = eventType · one durable queue per consumer · dead-letter exchange after 3 attempts</text>
+<rect x="600" y="812" width="200" height="82" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.3"/>
+<text xml:space="preserve" x="700.0" y="842.5" font-size="14" text-anchor="middle"><tspan font-weight="bold">AI</tspan></text>
+<text xml:space="preserve" x="700.0" y="858.1" font-size="12" text-anchor="middle">Ranks replacement candidates</text>
+<text xml:space="preserve" x="700.0" y="873.1" font-size="12" text-anchor="middle">Rule-based fallback</text>
+<path d="M420,824 C420,808.0 552,808.0 552,824 L552,882 C552,898.0 420,898.0 420,882 Z" fill="#e1d5e7" stroke="#9673a6" stroke-width="1.3"/>
+<path d="M420,824 C420,836 552,836 552,824" fill="none" stroke="#9673a6" stroke-width="1.3"/>
+<text xml:space="preserve" x="486.0" y="853.9" font-size="12" text-anchor="middle"><tspan font-weight="bold">AI DB</tspan></text>
+<text xml:space="preserve" x="486.0" y="868.9" font-size="12" text-anchor="middle">PostgreSQL</text>
+<rect x="860" y="812" width="210" height="82" rx="8" fill="#f5f5f5" stroke="#666666" stroke-width="1.3"/>
+<text xml:space="preserve" x="965.0" y="850.0" font-size="14" text-anchor="middle"><tspan font-weight="bold">Language model (LLM)</tspan></text>
+<text xml:space="preserve" x="965.0" y="865.6" font-size="12" text-anchor="middle">Llama 3.2 1B</text>
+<rect x="1190" y="812" width="210" height="82" rx="8" fill="#ffe6cc" stroke="#d79b00" stroke-width="1.3"/>
+<text xml:space="preserve" x="1295.0" y="850.0" font-size="14" text-anchor="middle"><tspan font-weight="bold">Email function</tspan></text>
+<text xml:space="preserve" x="1295.0" y="865.6" font-size="12" text-anchor="middle">Serverless · one e-mail per event</text>
+<rect x="1460" y="812" width="200" height="82" rx="8" fill="#f5f5f5" stroke="#666666" stroke-width="1.3"/>
+<text xml:space="preserve" x="1560.0" y="850.0" font-size="14" text-anchor="middle"><tspan font-weight="bold">SMTP mail server</tspan></text>
+<text xml:space="preserve" x="1560.0" y="865.6" font-size="12" text-anchor="middle">e-mail delivery</text>
+<text xml:space="preserve" x="52.0" y="791.2" font-size="13" text-anchor="start"><tspan font-weight="bold">Legend</tspan></text>
+<rect x="54" y="806" width="30" height="15" rx="3" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.3"/>
+<text xml:space="preserve" x="94.0" y="816.9" font-size="12" text-anchor="start">Client</text>
+<rect x="54" y="829" width="30" height="15" rx="3" fill="#fff2cc" stroke="#d6b656" stroke-width="1.3"/>
+<text xml:space="preserve" x="94.0" y="839.9" font-size="12" text-anchor="start">API gateway</text>
+<rect x="54" y="852" width="30" height="15" rx="3" fill="#d5e8d4" stroke="#82b366" stroke-width="1.3"/>
+<text xml:space="preserve" x="94.0" y="862.9" font-size="12" text-anchor="start">Microservice (owns its data)</text>
+<rect x="54" y="875" width="30" height="15" rx="3" fill="#ffe6cc" stroke="#d79b00" stroke-width="1.3"/>
+<text xml:space="preserve" x="94.0" y="885.9" font-size="12" text-anchor="start">Serverless function</text>
+<rect x="54" y="898" width="30" height="15" rx="3" fill="#e1d5e7" stroke="#9673a6" stroke-width="1.3"/>
+<text xml:space="preserve" x="94.0" y="908.9" font-size="12" text-anchor="start">Database, owned by one service</text>
+<rect x="54" y="921" width="30" height="15" rx="3" fill="#f8cecc" stroke="#b85450" stroke-width="1.3"/>
+<text xml:space="preserve" x="94.0" y="931.9" font-size="12" text-anchor="start">Message broker</text>
+<rect x="54" y="944" width="30" height="15" rx="3" fill="#f5f5f5" stroke="#666666" stroke-width="1.3"/>
+<text xml:space="preserve" x="94.0" y="954.9" font-size="12" text-anchor="start">External system</text>
+<text xml:space="preserve" x="94.0" y="984.9" font-size="12" text-anchor="start">HTTPS via the gateway (REST, GraphQL)</text>
+<text xml:space="preserve" x="94.0" y="1009.9" font-size="12" text-anchor="start">RabbitMQ event: out = publishes, in = consumes</text>
+<text xml:space="preserve" x="94.0" y="1034.9" font-size="12" text-anchor="start">Service reads and writes its own database</text>
+<text xml:space="preserve" x="94.0" y="1059.9" font-size="12" text-anchor="start">Call to an external system</text>
+<rect x="144.8" y="620.1" width="128.4" height="15.8" fill="#ffffff"/>
+<g fill="#b85450"><text xml:space="preserve" x="209.0" y="631.6" font-size="11" text-anchor="middle">in: workforce.employee.*</text></g>
+<rect x="351.4" y="620.1" width="135.2" height="15.8" fill="#ffffff"/>
+<g fill="#b85450"><text xml:space="preserve" x="419.0" y="631.6" font-size="11" text-anchor="middle">out: workforce.employee.*</text></g>
+<rect x="570.5" y="613.2" width="137.0" height="29.5" fill="#ffffff"/>
+<g fill="#b85450"><text xml:space="preserve" x="639.0" y="624.7" font-size="11" text-anchor="middle">out: scheduling.*</text><text xml:space="preserve" x="639.0" y="638.5" font-size="11" text-anchor="middle">in: employee.*, leave saga</text></g>
+<rect x="791.2" y="613.2" width="85.7" height="29.5" fill="#ffffff"/>
+<g fill="#b85450"><text xml:space="preserve" x="834.0" y="624.7" font-size="11" text-anchor="middle">in: scheduling.*,</text><text xml:space="preserve" x="834.0" y="638.5" font-size="11" text-anchor="middle">employee.*, ai.*</text></g>
+<rect x="987.4" y="613.2" width="143.1" height="29.5" fill="#ffffff"/>
+<g fill="#b85450"><text xml:space="preserve" x="1059.0" y="624.7" font-size="11" text-anchor="middle">out: leave.*</text><text xml:space="preserve" x="1059.0" y="638.5" font-size="11" text-anchor="middle">in: employee.*, saga replies</text></g>
+<rect x="1195.3" y="620.1" width="117.4" height="15.8" fill="#ffffff"/>
+<g fill="#b85450"><text xml:space="preserve" x="1254.0" y="631.6" font-size="11" text-anchor="middle">in: leave.*, employee.*</text></g>
+<rect x="1402.8" y="613.2" width="122.3" height="29.5" fill="#ffffff"/>
+<g fill="#b85450"><text xml:space="preserve" x="1464.0" y="624.7" font-size="11" text-anchor="middle">in: scheduling, leave, ai</text><text xml:space="preserve" x="1464.0" y="638.5" font-size="11" text-anchor="middle">out: e-mail requests</text></g>
+<rect x="1532.9" y="613.2" width="132.1" height="29.5" fill="#ffffff"/>
+<g fill="#b85450"><text xml:space="preserve" x="1599.0" y="624.7" font-size="11" text-anchor="middle">in: workforce, scheduling,</text><text xml:space="preserve" x="1599.0" y="638.5" font-size="11" text-anchor="middle">leave, ai events</text></g>
+<rect x="91.2" y="337.1" width="37.3" height="15.8" fill="#ffffff"/>
+<g fill="#6c8ebf"><text xml:space="preserve" x="124.5" y="348.6" font-size="11" text-anchor="end">REST</text></g>
+<rect x="301.2" y="337.1" width="37.3" height="15.8" fill="#ffffff"/>
+<g fill="#6c8ebf"><text xml:space="preserve" x="334.5" y="348.6" font-size="11" text-anchor="end">REST</text></g>
+<rect x="489.6" y="337.1" width="68.9" height="15.8" fill="#ffffff"/>
+<g fill="#6c8ebf"><text xml:space="preserve" x="554.5" y="348.6" font-size="11" text-anchor="end">REST writes</text></g>
+<rect x="761.5" y="337.1" width="53.2" height="15.8" fill="#ffffff"/>
+<g fill="#6c8ebf"><text xml:space="preserve" x="765.5" y="348.6" font-size="11" text-anchor="start">GraphQL</text></g>
+<rect x="909.6" y="337.1" width="68.9" height="15.8" fill="#ffffff"/>
+<g fill="#6c8ebf"><text xml:space="preserve" x="974.5" y="348.6" font-size="11" text-anchor="end">REST writes</text></g>
+<rect x="1181.5" y="337.1" width="62.8" height="15.8" fill="#ffffff"/>
+<g fill="#6c8ebf"><text xml:space="preserve" x="1185.5" y="348.6" font-size="11" text-anchor="start">REST GET</text></g>
+<rect x="1394.0" y="337.1" width="37.3" height="15.8" fill="#ffffff"/>
+<g fill="#6c8ebf"><text xml:space="preserve" x="1398.0" y="348.6" font-size="11" text-anchor="start">REST</text></g>
+<rect x="1586.5" y="337.1" width="37.3" height="15.8" fill="#ffffff"/>
+<g fill="#6c8ebf"><text xml:space="preserve" x="1590.5" y="348.6" font-size="11" text-anchor="start">REST</text></g>
+<rect x="856.0" y="174.6" width="44.1" height="15.8" fill="#ffffff"/>
+<g fill="#6c8ebf"><text xml:space="preserve" x="860.0" y="186.1" font-size="11" text-anchor="start">HTTPS</text></g>
+<rect x="423.3" y="109.1" width="173.4" height="15.8" fill="#ffffff"/>
+<g fill="#666666"><text xml:space="preserve" x="510.0" y="120.6" font-size="11" text-anchor="middle">login redirect (OAuth 2.0 + PKCE)</text></g>
+<rect x="40.8" y="256.4" width="62.4" height="29.5" fill="#ffffff"/>
+<g fill="#666666"><text xml:space="preserve" x="72.0" y="267.8" font-size="11" text-anchor="middle">OIDC code</text><text xml:space="preserve" x="72.0" y="281.6" font-size="11" text-anchor="middle">exchange</text></g>
+<rect x="811.6" y="834.1" width="36.7" height="15.8" fill="#ffffff"/>
+<g fill="#666666"><text xml:space="preserve" x="830.0" y="845.6" font-size="11" text-anchor="middle">HTTP</text></g>
+<rect x="708.0" y="758.2" width="143.7" height="29.5" fill="#ffffff"/>
+<g fill="#b85450"><text xml:space="preserve" x="712.0" y="769.7" font-size="11" text-anchor="start">in: shift.understaffed</text><text xml:space="preserve" x="712.0" y="783.5" font-size="11" text-anchor="start">out: replacement.suggested</text></g>
+<rect x="1303.0" y="765.1" width="156.6" height="15.8" fill="#ffffff"/>
+<g fill="#b85450"><text xml:space="preserve" x="1307.0" y="776.6" font-size="11" text-anchor="start">in: notification.email.requested</text></g>
+<rect x="1410.7" y="834.1" width="38.6" height="15.8" fill="#ffffff"/>
+<g fill="#666666"><text xml:space="preserve" x="1430.0" y="845.6" font-size="11" text-anchor="middle">SMTP</text></g>
+</svg>

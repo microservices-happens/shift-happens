@@ -2,6 +2,7 @@
 
 | Document | What it explains |
 |---|---|
+| [system-architecture.svg](system-architecture.svg) | Logical system architecture (report §2): components, data ownership, gateway routes and events. Deployment is left to the Compose, Kubernetes and cloud diagrams. Source: `system-architecture.drawio`; `system-architecture.png` is a 3× export for Google Docs |
 | [async-services.md](async-services.md) | Database per service, event-only integration, the employee replica pattern, tombstones and idempotent consumers |
 | [cqrs-and-saga.md](cqrs-and-saga.md) | Command/query roles, the outbox → projection path that keeps the read database current, the leave-approval saga, compensation and the state machine |
 | [observability-dlq-recovery.md](observability-dlq-recovery.md) | Where logs/metrics/queue data come from, the current vs planned stack, DLQ mechanics, staged crash recovery and scaling |

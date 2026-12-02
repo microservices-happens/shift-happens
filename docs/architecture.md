@@ -4,7 +4,8 @@ This document covers the architecture topics of Mandatory Assignment 1 in *Devel
 
 | Artifact | Purpose |
 |---|---|
-| [`shift-happens-high-level-architecture.drawio`](shift-happens-high-level-architecture.drawio) | High-level diagram: named services, REST/GraphQL/messaging, AI, patterns |
+| [`diagrams/system-architecture.drawio`](diagrams/system-architecture.drawio) (+ `.svg`, `.png`) | Logical system architecture used in the report: services, data ownership, REST/GraphQL via the gateway, events. No infrastructure |
+| [`shift-happens-high-level-architecture.drawio`](shift-happens-high-level-architecture.drawio) | Earlier high-level diagram with the saga and AI notes; superseded in the report by `diagrams/system-architecture` |
 | [`../contracts/`](../contracts) | Contracts between the services: OpenAPI, GraphQL SDL, AsyncAPI |
 | [`../services/*/README.md`](../services) | Scaffold for each service: owns / provides / publishes / consumes / done-when |
 | [`../docker-compose.microservices.yml`](../docker-compose.microservices.yml) | Development environment for the target system |
