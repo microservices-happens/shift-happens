@@ -20,7 +20,7 @@ Both folders existed for a while. The useful unique parts of `k8s/` (namespace a
 - **Easier:** one deployment tree, one command, no Kustomize knowledge; manifests can be read next to the Compose file.
 - **Harder:** there is one environment only, and anything shared between manifests is repeated. Local code is not in the cluster until CI has pushed an image. `:main` is a moving tag; use a digest for immutable production deployments.
 - **Autoscaling is now demonstrable:** metrics-server is installed, the frontend HPA scaled 2 → 5 under load, and the email KEDA ScaledJob starts/completes Jobs per queue burst.
-- Open items: Kubernetes observability stack (Prometheus/Loki/Grafana/Tempo), ingress-nginx installation, network policies and a managed secret store.
+- Open items: ingress-nginx installation, network policies and a managed secret store. The Kubernetes observability stack (Prometheus, Loki, Tempo, Grafana, OTel Collector in `kubernetes/`) is delivered and documented in `kubernetes/OBSERVABILITY.md`; Promtail and cAdvisor still run only in Compose.
 
 ## Alternatives considered
 - Kustomize base and overlay: the original plan; removed because the plain manifests were already working and maintained.

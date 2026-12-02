@@ -339,5 +339,8 @@ cluster in Docker Desktop (Settings → Kubernetes → Reset Kubernetes Cluster)
   Secrets Operator); the per-service split and key names stay the same.
 - Autoscaling: metrics-server + CPU HPA for the query roles/frontend, KEDA for the notification
   consumer and the email ScaledJob, and kube-state-metrics for the replica series in Grafana; see
-  `autoscaling/README.md` and `metrics-server/README.md`. The observability stack runs in Compose
-  for the demo; Prometheus scrapes KEDA (NodePort 32073) and kube-state-metrics (NodePort 32080).
+  `autoscaling/README.md` and `metrics-server/README.md`. The observability stack exists in both
+  environments: `kubernetes/prometheus`, `grafana`, `loki`, `tempo` and `otel-collector` are applied
+  with the manifest tree, while the demo dashboard uses the Compose Grafana, whose Prometheus scrapes
+  KEDA (NodePort 32073, from the optional `autoscaling/keda-metrics-nodeport.yaml.example`) and
+  kube-state-metrics (NodePort 32080). Promtail and cAdvisor run only in Compose.

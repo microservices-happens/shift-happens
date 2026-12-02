@@ -317,8 +317,10 @@ cooperation test is the acceptance test for P3.1.
 Deferred until at least Workforce + Identity + Scheduling command/query run in Compose, so the
 manifests describe something real.
 
-1. Local cluster (kind or minikube) + Helm infrastructure: ingress-nginx, metrics-server, KEDA,
-   RabbitMQ, PostgreSQL, MongoDB, Ollama, Prometheus/Loki/Tempo/Grafana.
+1. Local cluster (Docker Desktop Kubernetes) and the plain manifests in `kubernetes/`. Cluster
+   add-ons are installed once: metrics-server, KEDA and optionally ingress-nginx. PostgreSQL, MongoDB,
+   RabbitMQ, Ollama and Prometheus/Loki/Tempo/Grafana are Deployments in the manifest tree, not Helm
+   charts (ADR 0005).
 2. Fill secrets (`identity-service-secrets`, database credentials), apply
    `kubernetes/namespace.yaml` and verify `kubectl apply -n shift-happens -R -f kubernetes/`.
 3. Autoscaling demo: HPA on the two query roles and frontend (metrics-server installed), KEDA

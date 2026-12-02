@@ -181,36 +181,43 @@ Team: `Luke3520`, `jarrald`, `Jafarr1`, `drummdurum`, `ViggoBeck`. Contract chan
 
 ## 6. Deployment considerations
 
-**Local production-like:** Kubernetes (kind or minikube):
-- Each service role becomes a Deployment + Service with readiness and liveness probes on `/health`.
-- An NGINX Ingress replaces Caddy.
-- The databases and RabbitMQ run as StatefulSets (or Helm charts).
+**Local production-like:** Docker Desktop Kubernetes (the delivered stack; ADR
+[0005](adr/0005-plain-kubernetes-manifests.md)):
+- Each service role becomes a Deployment + Service with a readiness probe on `/health`; the only
+  exception is `email-function`, which runs as a KEDA ScaledJob without a Service or probe.
+- Caddy (`api-gateway`, NodePort 30443) is the documented entry point.
+  `kubernetes/ingress.yaml` is applied with the manifest tree but only takes effect when
+  ingress-nginx is installed; its leave routes are incomplete.
+- The databases and RabbitMQ run as Deployments with hostPath persistent volumes (one PostgreSQL
+  per write model, two MongoDB instances for the read models). No Helm chart and no StatefulSet.
 - KEDA scales email-function (ScaledJob) and the notification consumer (ScaledObject).
 - HPA scales the query roles and frontend on CPU; metrics-server provides the metrics.
+- Prometheus, Loki, Grafana, Tempo and the OTel Collector exist as manifests too; Promtail and
+  cAdvisor run only in Compose.
 
-**Cloud (no provider decided):**
+**Cloud (planned: Microsoft Azure):**
 | Concern | Implication / plan |
 |---|---|
 | Scalability | Stateless services scale horizontally. Command and query roles scale separately. Queue consumers scale on queue length (KEDA) |
-| Managed databases | Managed Postgres and a managed Mongo-compatible store remove backup and HA work. Each service gets its own instance or at least its own schema and credentials |
-| Messaging | Managed RabbitMQ (e.g. CloudAMQP or Amazon MQ) or a cluster with quorum queues for high availability |
+| Managed databases | Azure Database for PostgreSQL Flexible Server and a managed Mongo-compatible store remove backup and HA work. Each service gets its own instance or at least its own schema and credentials |
+| Messaging | Azure Service Bus (see [`report-3.3-cloud-deployment-plan.md`](report-3.3-cloud-deployment-plan.md)) or a self-managed RabbitMQ cluster with quorum queues |
 | Latency | One region close to users. Read models serve the UI. Synchronous chains between services are avoided by design |
 | Geographic distribution | Not needed initially. If it is, read models can be replicated per region, and writes stay in the home region |
 | Cost | Scale-to-zero functions; small instances for low-traffic services (Audit, AI). The LLM on a GPU node is the main cost, so a hosted model API may be cheaper at low volume |
-| Security | Secrets in a secret manager, not in Compose. Network policies mirror the Compose networks. TLS at the Ingress |
+| Security | Secrets in Azure Key Vault, not in Compose. Network policies mirror the Compose networks. TLS at the gateway / Front Door |
 
 ## 7. CI/CD pipeline
 
-GitHub Actions in the monorepo, with one workflow per service triggered by path filters (`services/<name>/**`, `contracts/**`):
+GitHub Actions in the monorepo. One workflow (`ci.yml`) with a matrix over the changed services; path filters (`services/<name>/**`, `frontend/**`, `contracts/**`) decide which matrix rows run, and a change under `contracts/` rebuilds every service:
 
-1. **Build + unit tests** (JUnit 5, Mockito) with a coverage report.
-2. **Static analysis:** SonarQube Cloud (quality gate), CodeQL (security), and Trivy on the image and dependencies. Contract lint: the OpenAPI, AsyncAPI and GraphQL files are validated on change.
-3. **Integration tests** (Testcontainers): the service with its real Postgres/Mongo and RabbitMQ.
-4. **Cooperation tests:** two or more services plus RabbitMQ in containers, e.g. the leave saga (Leave + Scheduling).
-5. **Build and push the image** to GHCR, tagged with the version and the git SHA.
-6. **Deploy** to the local Kubernetes cluster (manual trigger or self-hosted runner) and run a smoke test.
+1. **Tests** (`tests` job, matrix): `mvn verify` per changed service — Surefire unit tests plus Failsafe integration tests on Testcontainers PostgreSQL, MongoDB and RabbitMQ.
+2. **Images** (`images` job, matrix, running in parallel with `tests`): build the multi-stage image, scan it with Trivy (report-only until the repository variable `TRIVY_EXIT_CODE=1` is set), and on `main` push it to GHCR (multi-arch amd64 + arm64) tagged `:<sha>` and `:main`.
+3. **Static analysis:** CodeQL on every pull request and weekly; SonarQube Cloud with `sonar.qualitygate.wait=true` when the token and project variables are configured.
+4. **Contracts and frontend:** OpenAPI (Redocly), AsyncAPI, the GraphQL SDL and the JSON Schemas are validated when `contracts/` changes; the frontend is linted, typechecked, built and its image pushed on `main`.
+5. **Cooperation tests:** `system-tests.yml` (main, nightly, manual) builds the service images, shares them as artifacts and runs `tests/cooperation` against them plus RabbitMQ.
+6. **Deploy:** there is no automated deploy. Images are published and the local cluster is updated explicitly with `kubectl apply -n shift-happens -R -f kubernetes/`, which pulls the `:main` tags.
 
-Any failing step fails the pipeline, and `main` only accepts green pull requests.
+The aggregate `ci` job is the single required check on `main`: it runs even when path filters skip jobs, and fails when any job failed or was cancelled.
 
 ## 8. Testing strategy
 
@@ -227,16 +234,18 @@ Any failing step fails the pipeline, and `main` only accepts green pull requests
 ## 9. Logging and monitoring options
 
 - **Instrumentation:** the OpenTelemetry SDK or Java agent in every service exports traces, metrics and logs to the OTel Collector, which already runs in Compose.
-- **Chosen backend for local Kubernetes:** Grafana with Prometheus (metrics), Loki (logs) and Tempo (traces), installed via Helm. One `correlationId`/trace id links a user action across REST, RabbitMQ and every service.
+- **Chosen backend for local Kubernetes:** Grafana with Prometheus (metrics), Loki (logs) and Tempo (traces), deployed from the plain manifests in `kubernetes/` (Compose runs the same stack for the demo). One `correlationId`/trace id links a user action across REST, RabbitMQ and every service.
 - **What we watch:** request rate, errors and latency per service; queue depth and DLQ size (RabbitMQ Prometheus plugin); saga timeouts; the LLM fallback rate.
 - **Alternatives considered:** the ELK stack (heavier), Jaeger (traces only), and managed options (Grafana Cloud, Datadog, cloud-native monitors). Because the collector is vendor-neutral, switching only means changing its exporter.
 
 **What is actually running locally today:** the Compose profile runs **Prometheus, Loki, Promtail,
-Grafana and cAdvisor**, every service exposes Micrometer metrics at `/prometheus`, RabbitMQ exposes
+Grafana, cAdvisor, the OpenTelemetry Collector and Tempo**, every service exposes Micrometer metrics at `/prometheus`, RabbitMQ exposes
 queue/DLQ metrics at `/metrics/per-object`, KEDA is installed in the Docker Desktop cluster with a
 verified email ScaledJob, and metrics-server backs the CPU HPAs (the frontend HPA was load-tested
-2 → 5). The live dashboard is <http://localhost:3001/d/shift-happens-live>. Tempo/traces are still
-future work; the services do not export spans yet. The diagrams, queries and the DLQ/recovery runbook
+2 → 5). The live dashboard is <http://localhost:3001/d/shift-happens-live>. Tempo and the OTel trace
+pipeline are also deployed as manifests in `kubernetes/tempo/` and `kubernetes/otel-collector/`, but
+the report presents no distributed-tracing evidence; hand-written spans remain a v1.1 item (S-05).
+The diagrams, queries and the DLQ/recovery runbook
 are in [diagrams/observability-dlq-recovery.md](diagrams/observability-dlq-recovery.md).
 
 ## 10. Documentation strategy
