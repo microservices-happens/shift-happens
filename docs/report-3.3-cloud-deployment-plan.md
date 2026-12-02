@@ -5,6 +5,8 @@
 > `docs/images/azure-deployment.png` (detailed) or `docs/images/azure-deployment-simple.png` (overview).
 > Figure 2: `docs/images/azure-rollout-plan.png`. Editable sources: `docs/shift-happens-azure-deployment.drawio`
 > (detailed + rollout page) and `docs/shift-happens-azure-deployment-simple.drawio`.
+> Each figure also has a vector `.svg` next to the `.png` (same name). Google Docs cannot insert SVG, so
+> use the PNG there; the SVG is for zooming and for any tool that takes vector images.
 
 An actual cloud deployment is not required, so this section describes how Shift Happens would be deployed
 to **Microsoft Azure**. We chose Azure because it offers a managed service for every part of our stack
