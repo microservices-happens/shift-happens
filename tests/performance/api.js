@@ -50,10 +50,14 @@ if (!P05_ONLY) {
   // P-01/P-02 are measured in the baseline profile, not under the P-05 saturation run.
   thresholds.read_duration = ['p(95)<300'];
   thresholds.write_duration = ['p(95)<800'];
+} else {
+  thresholds.request_failures = ['count==0'];
 }
 
 export const options = {
   insecureSkipTLSVerify: true,
+  // The local Kubernetes gateway serves the localhost TLS name on its ClusterIP.
+  ...(__ENV.PERF_GATEWAY_IP ? { hosts: { localhost: __ENV.PERF_GATEWAY_IP } } : {}),
   scenarios: {
     reads: {
       executor: 'constant-vus',
@@ -116,6 +120,7 @@ export function setup() {
   }
   employeeCount.add(count, { profile: PROFILE });
   readVus.add(READ_VUS, { profile: PROFILE });
+  requestFailures.add(0);
 
   // Each write VU gets a separate existing employee, so concurrent PATCHes do not fight over one row.
   const writeEmployees = employees
