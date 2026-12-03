@@ -50,7 +50,7 @@ already wired, without inventing conventions.
 | `EventEnvelope` record + Jackson mapping | `infrastructure/messaging` | Round-trips `contracts/events/envelope.schema.json`; unit test |
 | Correlation-id filter | `api` + `config` | `X-Correlation-Id` accepted or generated, stored in MDC, copied into every event; test |
 | `problem+json` error handler | `api` | Validation and domain errors return RFC 9457; test |
-| Security baseline | `config/SecurityConfig` | JWKS from `JWT_JWKS_URL` (cached), roles from the `role` claim, `/health` public; 401/403 tests |
+| Security baseline | `config/SecurityConfig` | JWKS from `JWT_JWKS_URL` (cached), roles from the `role` claim, `/health` and `/info` public; 401/403 tests |
 | Transactional outbox + relay | `infrastructure/persistence` + `messaging` | State change and event commit together; IT with Testcontainers RabbitMQ |
 | `processed_events` dedupe | `infrastructure/persistence` | Redelivery is a no-op; IT |
 | Version-aware upsert + tombstone rule | `infrastructure/persistence` | Highest `aggregateVersion` wins, tombstone wins over lower versions; shuffled-order test |
