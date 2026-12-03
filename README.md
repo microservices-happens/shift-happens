@@ -301,9 +301,11 @@ otherwise the containers of those profiles are not removed.
 
 The manifests are in `kubernetes/` (one folder per Compose service, same service names) and are
 documented in detail in [kubernetes/README.md](kubernetes/README.md). The cluster does **not** build
-from your source: it pulls the images CI publishes on every merge to `main`,
-`ghcr.io/microservices-happens/<service>:main` (public, amd64 + arm64, `imagePullPolicy: Always`).
-Unmerged local changes are not in the cluster; use Compose for those.
+from your source: it pulls the images CI publishes on every merge to `main`, pinned to the service's
+semantic version (`ghcr.io/microservices-happens/<service>:1.0.0`, public, amd64 + arm64,
+`imagePullPolicy: IfNotPresent`). A `:main` tag also exists as a moving pointer, but nothing deploys it;
+see [docs/versioning.md](docs/versioning.md). Unmerged local changes are not in the cluster; use Compose
+for those.
 
 `kubernetes/` is the only Kubernetes tree. It contains the plain manifests, `ingress.yaml`,
 `namespace.yaml`, `metrics-server/`, `autoscaling/` and `infrastructure/`; the old Kustomize scaffold
@@ -473,8 +475,9 @@ redirect URIs with those providers. Password and Local demo login work without t
 kubectl logs deployment/identity-service -f
 kubectl describe pod -l app=identity-service      # events: pull errors, probe failures
 
-# pick up a newer :main image after CI has pushed it
-kubectl rollout restart deployment/identity-service
+# roll out a new release: pin the new version tag (scripts/release.sh does this) and apply
+kubectl apply -n shift-happens -R -f kubernetes/
+kubectl rollout status deployment/identity-service     # maxUnavailable 0: no downtime
 
 # remove everything the manifests created (Secrets stay; data stays on the node)
 kubectl delete -R -f kubernetes/
@@ -538,6 +541,9 @@ assignment, swap approval and rejection, leave approval and leave rejection; see
 [docs/manual-testing.md](docs/manual-testing.md#8-automated-browser-tests-playwright).
 
 CI runs the Maven and frontend checks on every pull request; see [docs/ci-demo.md](docs/ci-demo.md).
+The cross-service suites (cooperation tests and the browser walk) run when a change can actually
+affect them — `system-tests.yml` selects by impact, builds only the images the selected suites need,
+and runs them against those images — and always on `main`, nightly and on demand.
 
 ## 5. Frontend development
 
@@ -576,6 +582,8 @@ Compose) and [docs/ci-demo.md](docs/ci-demo.md) (CI).
 
 - [docs/architecture.md](docs/architecture.md): requirements, service decomposition, patterns,
   deployment, CI/CD, testing, monitoring, versioning.
+- [docs/versioning.md](docs/versioning.md): the release rule book — one semver per deployable, image
+  tags, `scripts/release.sh`, DB/REST/GraphQL/event versioning and how rolling updates work.
 - [docs/diagrams/](docs/diagrams/): runtime diagrams — asynchronous services and replicas, CQRS and
   the leave saga, observability/DLQ/recovery with captured evidence.
 - [kubernetes/autoscaling/README.md](kubernetes/autoscaling/README.md): install KEDA, run the email

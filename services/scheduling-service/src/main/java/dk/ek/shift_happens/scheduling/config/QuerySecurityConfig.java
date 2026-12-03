@@ -31,7 +31,7 @@ public class QuerySecurityConfig {
         http.csrf(csrf -> csrf.ignoringRequestMatchers(graphqlPath))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/health", "/health/**", "/error", "/graphiql", "/graphiql/**",
+                        .requestMatchers("/health", "/health/**", "/info", "/error", "/graphiql", "/graphiql/**",
                                 "/vendor/**", "/prometheus", "/metrics")
                         .permitAll()
                         .anyRequest().authenticated())

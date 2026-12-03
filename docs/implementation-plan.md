@@ -16,8 +16,8 @@ accepted.
 | Frontend | React 18 + Vite + TypeScript: hand-written REST client (base URL `VITE_API_BASE_URL`: `/api` in dev, `/api/v1` in the Compose image), auth context with local login and Google/GitHub/**local Keycloak** OIDC (`/login/callback`), CRUD pages, notification bell and an Administrator-only Audit Log page; verified against the running Compose stack (REST + GraphQL + OIDC dashboard + audit). No automated frontend tests |
 | Local infrastructure | `docker-compose.microservices.yml` defines databases, RabbitMQ, Mailpit, OTel, gateway, Keycloak and all services; Ollama under the `ai` profile |
 | Kubernetes | `kubernetes/`: plain manifests for Docker Desktop Kubernetes (ADR 0005), one Secret per service, namespace/ingress, Ollama, `kubernetes/autoscaling/` (HPA + KEDA), `kubernetes/metrics-server/` and `kubernetes/infrastructure/`. The old `k8s/` Kustomize scaffold was removed on 2026-11-22 |
-| CI | `ci.yml`: contract lint + AsyncAPI HTML artifact, per-service `mvn verify`, image build + Trivy (non-blocking) + GHCR push on `main`, frontend typecheck/ESLint/build, SonarQube Cloud job (skips: no `SONAR_TOKEN`). `codeql.yml`, `system-tests.yml`, `nightly-shift-risk.yml` |
-| Tests | Unit tests and Testcontainers `*IT`s in every implemented service; cooperation tests `EmployeeReplicationIT`, `LeaveApprovalSagaIT` (enabled) and `SchedulingAiIT` |
+| CI | `ci.yml`: contract lint + AsyncAPI HTML artifact, per-service `mvn verify`, image build + Trivy (non-blocking) + GHCR push on `main`, frontend typecheck/ESLint/build, SonarQube Cloud job (skips: no `SONAR_TOKEN`). `system-tests.yml`: impact-selected cooperation tests + Playwright suite. `codeql.yml`, `nightly-shift-risk.yml` |
+| Tests | Unit tests and Testcontainers `*IT`s in every implemented service; cooperation tests `EmployeeReplicationIT`, `LeaveApprovalSagaIT` (enabled) and `SchedulingAiIT`; the Playwright business walk in `frontend/e2e` |
 
 "Empty" means a service has no persistence, security, AMQP or Flyway script and exposes only
 `/health`; no service is in that state any more. Phase 0 is done: the event envelope, outbox + relay,
@@ -69,7 +69,8 @@ on seed data; it exists for manual demos.
 ### P1.4 Repository settings (one person, 10 minutes)
 
 - Branch protection on `main`: require **`ci`** (the aggregate job in `ci.yml` always runs, even when
-  no service changed), plus one review and no direct pushes. `codeql`, `system-tests` and
+  no service changed) **and `system-tests`** (the aggregate job in `system-tests.yml` is green when
+  the impact selection skips both suites), plus one review and no direct pushes. `codeql` and
   `nightly-shift-risk` run on their own schedule/triggers and do not block a merge.
 - Fill in `.github/CODEOWNERS` from the ownership table in §8.
 
@@ -349,8 +350,8 @@ split by page after Slice 11 starts (schedule/GraphQL, leave/REST, auth/shell).
 
 | Workflow | Runs | What it proves |
 |---|---|---|
-| `ci.yml` | PR, `main`, manual | `changes` → `tests` (matrix: `mvn verify` per changed service) → `images` (matrix: build + Trivy) → `ci` (the required aggregate check); `contracts` and `frontend` jobs appear when those paths change |
-| `system-tests.yml` | `main`, nightly, manual | cross-service cooperation tests: images built in parallel, shared as artifacts, then RabbitMQ + two services in containers |
+| `ci.yml` | PR, `main`, manual | `changes` → `tests` (matrix: `mvn verify` per changed service) → `images` (matrix: build + Trivy, tagged with the release version and the SHA) → `ci` (the required aggregate check); `contracts` and `frontend` jobs appear when those paths change, and `versioning` runs on every push to prove each deployable's semver matches the tag `kubernetes/` pins (`docs/versioning.md`) |
+| `system-tests.yml` | PR whose change affects a suite, `main`, nightly, manual | impact-selected cross-service suites: the `changes` job picks the suites and the images, `build-images` builds them in parallel, then cooperation tests (RabbitMQ + service containers) and the Playwright business walk run side by side |
 | `codeql.yml` | PR, `main`, weekly | static security analysis (Java compiled with `build-mode: manual`) |
 | `nightly-shift-risk.yml` | nightly, manual | scheduled shift-risk report from seed data (artifact, job summary, optional issue) |
 

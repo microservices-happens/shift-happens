@@ -146,6 +146,9 @@ The same call as a Manager returns `403` problem+json; without a token it is `40
 ## 5. Looking inside
 
 ```bash
+# Which version is this container running? (build-info from the pom; docs/versioning.md)
+docker compose -f docker-compose.microservices.yml exec audit-service curl -fsS http://localhost:8080/info
+
 # Queue depth / dead letters (the web UI is easier: http://localhost:15672)
 docker compose -f docker-compose.microservices.yml exec rabbitmq rabbitmqctl list_queues name messages consumers
 
@@ -210,6 +213,12 @@ The suite logs in as `sofie.jensen@shift-happens.example`, then:
 It uses the locally installed Chrome by default; `E2E_BROWSER_CHANNEL=chromium` plus
 `npx --prefix frontend playwright install chromium` uses the bundled browser instead. The tests create
 uniquely named data (timestamp suffix) and use far-future days, so repeated runs do not collide.
+
+The same suite runs in CI as the `browser e2e` job of `system-tests.yml` whenever a change can
+affect it (frontend, the four services the flows drive, notification/audit, a contract, the Compose
+wiring or the seed; see the impact map in [ci-demo.md](ci-demo.md)). There it uses
+`E2E_BROWSER_CHANNEL=chromium` against the images built for that run, with the same demo password
+(`Demo1234!`); the Playwright report and traces are uploaded as artifacts.
 
 `scripts/api-smoke.mjs` is the API-only equivalent when a browser is not available:
 `node scripts/api-smoke.mjs` drives login, shift, assignment, swap approval, leave type, accrual,

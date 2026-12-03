@@ -104,14 +104,22 @@ class SecurityRulesTest {
     }
 
     @Test
-    void anActuatorPathOtherThanHealthIsBehindTheToken() throws Exception {
-        mvc.perform(get("/info")).andExpect(status().isUnauthorized());
+    void anActuatorPathThatIsNotPublishedIsBehindTheToken() throws Exception {
+        // Only /health and /info are public; anything else the actuator could expose needs a token.
+        mvc.perform(get("/env")).andExpect(status().isUnauthorized());
     }
 
     @Test
     void healthIsNotBehindTheToken() throws Exception {
         // Not 401: the chain lets it through. The actuator endpoint itself is not part of this slice.
         mvc.perform(get("/health")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void infoIsPublicBecauseItOnlyReportsTheRunningVersion() throws Exception {
+        // build-info + docs/versioning.md: "which version is this container?" must not need a token.
+        // Not 401: the chain lets it through, and the endpoint is not part of this slice.
+        mvc.perform(get("/info")).andExpect(status().isNotFound());
     }
 
     @Test

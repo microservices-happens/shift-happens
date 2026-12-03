@@ -66,11 +66,15 @@ containers.
 
 ## Adding a cooperation test
 
-1. Add the service to the `matrix.service` list in `.github/workflows/system-tests.yml` so CI
-   builds its image.
+1. Add the services it starts to `COOPERATION_IMAGES` in the `changes` job of
+   `.github/workflows/system-tests.yml`, and add the service paths that should trigger it to
+   `COOPERATION_KEYS` (their filter keys). CI then builds exactly those images.
 2. Start it with `ServiceContainer.create("<service>", network)` and any database container it
    needs (PostgreSQL/MongoDB) on the same `Network`.
 3. Drive the scenario through a real API (REST/GraphQL) and assert the cooperating service's state
    or the events it consumed. Use Awaitility for eventual consistency.
 4. Never call a real LLM: stub the model or use the rule-based fallback.
+
+In CI the suites run when a pull request can affect them (impact selection in `changes`), always on
+`main`, nightly and on demand; see `docs/ci-demo.md` for the impact map.
 

@@ -211,13 +211,15 @@ Team: `Luke3520`, `jarrald`, `Jafarr1`, `drummdurum`, `ViggoBeck`. Contract chan
 GitHub Actions in the monorepo. One workflow (`ci.yml`) with a matrix over the changed services; path filters (`services/<name>/**`, `frontend/**`, `contracts/**`) decide which matrix rows run, and a change under `contracts/` rebuilds every service:
 
 1. **Tests** (`tests` job, matrix): `mvn verify` per changed service — Surefire unit tests plus Failsafe integration tests on Testcontainers PostgreSQL, MongoDB and RabbitMQ.
-2. **Images** (`images` job, matrix, running in parallel with `tests`): build the multi-stage image, scan it with Trivy (report-only until the repository variable `TRIVY_EXIT_CODE=1` is set), and on `main` push it to GHCR (multi-arch amd64 + arm64) tagged `:<sha>` and `:main`.
+2. **Images** (`images` job, matrix, running in parallel with `tests`): read the service's semantic version from its pom, build the multi-stage image, scan it with Trivy (report-only until the repository variable `TRIVY_EXIT_CODE=1` is set), and on `main` push it to GHCR (multi-arch amd64 + arm64) tagged `:<version>`, `:<sha>` and the moving `:main`, with OCI labels. `kubernetes/` pins `:<version>` and the `versioning` job proves the two agree (see `docs/versioning.md`).
 3. **Static analysis:** CodeQL on every pull request and weekly; SonarQube Cloud with `sonar.qualitygate.wait=true` when the token and project variables are configured.
 4. **Contracts and frontend:** OpenAPI (Redocly), AsyncAPI, the GraphQL SDL and the JSON Schemas are validated when `contracts/` changes; the frontend is linted, typechecked, built and its image pushed on `main`.
-5. **Cooperation tests:** `system-tests.yml` (main, nightly, manual) builds the service images, shares them as artifacts and runs `tests/cooperation` against them plus RabbitMQ.
-6. **Deploy:** there is no automated deploy. Images are published and the local cluster is updated explicitly with `kubectl apply -n shift-happens -R -f kubernetes/`, which pulls the `:main` tags.
+5. **Cooperation and browser tests:** `system-tests.yml` selects by impact — a `changes` job reads the diff and runs only the suites the change can affect. Cooperation tests (`tests/cooperation`, real service images plus RabbitMQ) and the Playwright business walk (`frontend/e2e`, full Compose stack) run on a pull request that touches an affected service, a contract, the harness or the runtime wiring, on every push to `main`, nightly and on demand. The images they need are built in parallel by a matrix and shared as artifacts.
+6. **Deploy:** there is no automated deploy. Images are published and the local cluster is updated explicitly with `kubectl apply -n shift-happens -R -f kubernetes/`, which pulls the pinned `<version>` tags.
 
-The aggregate `ci` job is the single required check on `main`: it runs even when path filters skip jobs, and fails when any job failed or was cancelled.
+The aggregate `ci` job is the required check for the per-service work on `main`, and the aggregate
+`system-tests` job is the required check for the two cross-service suites: both run even when path
+filters or the impact selection skip jobs, and fail when any job failed or was cancelled.
 
 ## 8. Testing strategy
 
@@ -228,6 +230,7 @@ The aggregate `ci` job is the single required check on `main`: it runs even when
 | Integration: messaging | Outbox → RabbitMQ → consumer | `workforce.employee.created` updates Scheduling's replica |
 | Integration: database | Flyway migrations and repositories on real Postgres/Mongo | Migrations apply cleanly from empty |
 | Cooperation (system-level) | ≥ 2 services + broker in containers, no UI | Leave-approval saga, both outcomes; understaffed → AI (stub LLM) → suggestion in the Scheduling read model |
+| Browser (end-to-end) | Playwright over the full Compose stack, selected by impact in `system-tests.yml` | Login, employee + job role, shift + assignment, swap approve/reject, leave approve/reject |
 | Security | Authentication and authorization | No, expired or forged JWT → 401; Employee calling a manager endpoint → 403; OIDC with an unknown email → refused |
 | Static | Quality and security scanning | SonarQube Cloud, CodeQL, Trivy |
 
