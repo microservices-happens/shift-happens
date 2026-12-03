@@ -214,6 +214,12 @@ It uses the locally installed Chrome by default; `E2E_BROWSER_CHANNEL=chromium` 
 `npx --prefix frontend playwright install chromium` uses the bundled browser instead. The tests create
 uniquely named data (timestamp suffix) and use far-future days, so repeated runs do not collide.
 
+Run the suite against a **freshly seeded** stack (`docker compose ... down -v`, `up -d`, then
+`scripts/seed-dev.sh`). A long-lived stack accumulates shifts and assignments from earlier manual
+testing, and a page-wide assertion then passes on that old data instead of on what the test just did —
+which is exactly how a wrong expectation ("the row shows <seeded employee>") can look green locally and
+fail on a clean CI stack. Assertions about one row belong to `gotoUntilRowText`, not `gotoUntilText`.
+
 The same suite runs in CI as the `browser e2e` job of `system-tests.yml` whenever a change can
 affect it (frontend, the four services the flows drive, notification/audit, a contract, the Compose
 wiring or the seed; see the impact map in [ci-demo.md](ci-demo.md)). There it uses

@@ -92,3 +92,29 @@ export async function gotoUntilText(page: Page, url: string, ...parts: string[])
     )
     .toBe(true);
 }
+
+/**
+ * Reloads until the row containing `rowText` also shows every `cellTexts` entry. Use this instead of
+ * {@link gotoUntilText} for a claim about one row: a page-wide text match passes on unrelated data.
+ */
+export async function gotoUntilRowText(
+  page: Page,
+  url: string,
+  rowText: string,
+  ...cellTexts: string[]
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await page.goto(url);
+        const row = page.locator('tr', { hasText: rowText });
+        const text = (await row.count()) > 0 ? await row.first().innerText() : '';
+        return cellTexts.every((part) => text.includes(part));
+      },
+      {
+        message: `row "${rowText}" showing ${cellTexts.join(' + ')} on ${url}`,
+        timeout: 30_000,
+      }
+    )
+    .toBe(true);
+}
