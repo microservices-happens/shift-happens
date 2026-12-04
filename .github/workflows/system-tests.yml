@@ -289,9 +289,11 @@ jobs:
 
       # The gateway publishes https://localhost:8443 (Caddy, self-signed) and routes to the services
       # listed here. --no-build is deliberate: a missing image must fail here, not be rebuilt.
+      # --wait-timeout turns a service that never becomes healthy into this job's failure with its
+      # own message, instead of running into the job timeout.
       - name: Start the stack the browser drives
         run: |
-          docker compose -f docker-compose.microservices.yml --profile app up -d --wait --no-build \
+          docker compose -f docker-compose.microservices.yml --profile app up -d --wait --wait-timeout 420 --no-build \
             api-gateway frontend identity-service workforce-service \
             scheduling-command scheduling-query leave-command leave-query \
             notification-service audit-service

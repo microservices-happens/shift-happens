@@ -48,12 +48,14 @@ x-service-env: &service-env
 
 # Every application exposes GET /health on port 8080 and its image contains
 # curl (or replaces this with an equivalent command).
+# Generous on purpose: a CI runner starts eight JVMs at once on four cores, and a slow first start
+# must not be mistaken for a broken service (10 x 10 s after a 30 s grace was too tight).
 x-app-healthcheck: &app-healthcheck
   test: [CMD-SHELL, "curl -fsS http://localhost:8080/health || exit 1"]
   interval: 10s
-  timeout: 3s
-  retries: 10
-  start_period: 30s
+  timeout: 5s
+  retries: 20
+  start_period: 90s
 
 x-postgres: &postgres
   image: postgres:17-alpine
