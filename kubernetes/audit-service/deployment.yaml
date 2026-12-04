@@ -6,6 +6,11 @@ metadata:
     app: audit-service
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: audit-service
@@ -16,8 +21,8 @@ spec:
     spec:
       containers:
         - name: audit-service
-          image: ghcr.io/microservices-happens/audit-service:main
-          imagePullPolicy: Always
+          image: ghcr.io/microservices-happens/audit-service:1.0.0
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
           envFrom:

@@ -12,7 +12,7 @@
 
     <groupId>dk.ek.shift_happens</groupId>
     <artifactId>workforce-service</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>workforce-service</name>
     <description>Employees, contracts, departments, job roles, locations</description>
 
@@ -131,6 +131,15 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <!-- META-INF/build-info.properties: GET /info reports the running version
+                         (docs/versioning.md). -->
+                    <execution>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
             <!-- Integration tests: *IT, usually with Testcontainers. Run by `mvn verify`. -->
             <plugin>

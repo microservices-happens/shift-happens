@@ -23,8 +23,11 @@ kubernetes/
   ingress.yaml       ingress-nginx rules, same paths as the Compose Caddyfile
 ```
 
-Our images are `ghcr.io/microservices-happens/<service>:main`, built and pushed by CI on every
-merge to `main` (multi-platform: linux/amd64 + linux/arm64), pulled with `imagePullPolicy: Always`.
+Our images are `ghcr.io/microservices-happens/<service>:<version>`, built and pushed by CI on every
+merge to `main` (multi-platform: linux/amd64 + linux/arm64) and pulled with
+`imagePullPolicy: IfNotPresent`. The tag is the semantic version of the service, pinned here and checked
+by `scripts/verify-versions.sh`; `:main` exists as a moving pointer but is never deployed. See
+[docs/versioning.md](../docs/versioning.md).
 
 ## Prerequisites
 
@@ -207,14 +210,16 @@ Nobody builds or pushes images by hand. The flow is:
    the image of every changed service. Nothing is pushed from a PR.
 2. Merge to `main`. CI builds the changed services (and the frontend if `frontend/` changed) for
    amd64 + arm64 and pushes them to GitHub Container Registry as
-   `ghcr.io/microservices-happens/<service>:<commit-sha>` and `:main`.
-3. Pick up the new image in your local cluster:
+   `ghcr.io/microservices-happens/<service>:<version>`, `:<commit-sha>` and the moving `:main`.
+3. Release a new version of a service: `scripts/release.sh <service> X.Y.Z` bumps its pom, re-pins the
+   manifests here, and the PR that carries it is the release. The cluster picks it up with:
 
 ```bash
-kubectl rollout restart deployment/leave-command deployment/leave-query   # leave-service backs both
+kubectl apply -n shift-happens -R -f kubernetes/
+kubectl rollout status deployment/leave-command      # maxUnavailable 0: the old pod serves until the new is ready
 ```
 
-`imagePullPolicy: Always` makes the restarted pod pull the newest `:main`.
+The tag never moves, so a rollback is the reverse edit: pin the previous version and apply again.
 The Actions tab shows when the `ci` run on main has finished pushing.
 
 **Republish everything** (first setup, or after a base-image update): Actions → `ci` → Run workflow,
@@ -225,6 +230,11 @@ branch `main`, `services` = `all`.
 The Compose Grafana instance (`http://localhost:3001`) scrapes kube-state-metrics and Loki from the
 Kubernetes stack, so it can show a version-aware Kubernetes rollout next to live application logs.
 The dashboard is **Shift Happens — Kubernetes rollout & live logs**.
+
+The application Deployments run `strategy: RollingUpdate` with `maxSurge: 1` and `maxUnavailable: 0`, so a
+rollout adds one pod, waits for its readiness probe and only then removes an old one. The demo script
+below visualises that sequence by patching the pod's `version` label (the image stays the same, so no pull
+is needed); a real release changes the image tag with `scripts/release.sh` instead.
 
 ```powershell
 # identity-service is prepared at 3 x v1.0.0, then rolled to 3 x v1.0.1.

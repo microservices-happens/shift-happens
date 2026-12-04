@@ -49,6 +49,11 @@ management:
         health: health
       exposure:
         include: health,info,prometheus
+  # A broker blip must not flip /health: Compose --wait and the Kubernetes readiness probes read
+  # that as "this pod cannot serve", so an AMQP reconnect would take healthy pods out of rotation.
+  health:
+    rabbit:
+      enabled: false
   endpoint:
     health:
       probes:

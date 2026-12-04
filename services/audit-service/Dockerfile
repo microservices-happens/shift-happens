@@ -3,14 +3,24 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
 COPY pom.xml .
 # Tests run in CI (ci.yml), not in the image build.
+# Maven Central answers 429 to shared CI runner IPs; retry with backoff instead of failing.
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -q -DskipTests -Dmaven.wagon.http.retryHandler.count=3 dependency:go-offline
+    ok=0; for attempt in 1 2 3; do \
+        if mvn -B -q -U -DskipTests -Dmaven.wagon.http.retryHandler.count=3 dependency:go-offline; then ok=1; break; fi; \
+        echo "maven attempt ${attempt} failed (a transient Maven Central 429 is likely); retrying" >&2; \
+        sleep $((attempt * 20)); \
+    done; [ "$ok" = 1 ]
 COPY src ./src
 # The contract lives outside this build context: pass it with `--build-context contracts=contracts`
 # (repo root). Maven copies it onto the classpath for Swagger UI.
 COPY --from=contracts openapi/audit.yaml /contracts/openapi/audit.yaml
+# Maven Central answers 429 to shared CI runner IPs; retry with backoff instead of failing.
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -q -DskipTests -Dmaven.wagon.http.retryHandler.count=3 -Dcontracts.openapi.dir=/contracts/openapi package
+    ok=0; for attempt in 1 2 3; do \
+        if mvn -B -q -U -DskipTests -Dmaven.wagon.http.retryHandler.count=3 -Dcontracts.openapi.dir=/contracts/openapi package; then ok=1; break; fi; \
+        echo "maven attempt ${attempt} failed (a transient Maven Central 429 is likely); retrying" >&2; \
+        sleep $((attempt * 20)); \
+    done; [ "$ok" = 1 ]
 
 FROM eclipse-temurin:21-jre
 # curl is used by the Compose healthcheck (GET /health).

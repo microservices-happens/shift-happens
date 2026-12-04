@@ -1,19 +1,31 @@
-# Aggregate pipeline: the cross-service system tests (tests/cooperation).
+# Aggregate pipeline for the two suites that need more than one service: the cross-service
+# cooperation tests (tests/cooperation) and the browser end-to-end suite (frontend/e2e).
 #
-# This is the only pipeline that needs more than one service, so it runs on main, nightly and on
-# demand instead of on every pull request.
+#   changes ──┬─► build-images (matrix: exactly the images the selected suites need)
+#             ├─► cooperation-tests ─┐
+#             └─► browser-e2e ───────┴─► system-tests (aggregate gate, always runs)
 #
-#   build-images (matrix, parallel) ──► cooperation-tests (needs both builds)
+# The `changes` job is the selection step: a change can only require a system test if it touches
+# code, a contract, the harness or the runtime wiring that the suites actually exercise. A docs-only
+# change, or one confined to a service no suite starts (audit alone, email-function, kubernetes/),
+# skips both suites and stays green; the service's own unit and integration tests still run in ci.yml.
 #
-# The images are passed between the jobs as artifacts: each build does `docker save` and uploads the
-# file, and the test job downloads all of them and `docker load`s them. That is also the data-sharing
-# demonstration described in docs/ci-demo.md.
+#   cooperation tests — EmployeeReplicationIT, LeaveApprovalSagaIT, SchedulingAiIT — need
+#     identity + workforce + scheduling + leave + ai;
+#   the browser suite drives the gateway and the UI against the services its flows use, so it needs
+#     frontend + identity + workforce + scheduling + leave + notification + audit (the gateway routes
+#     /api/v1/notifications and /api/v1/auditlogs, and the header polls notifications).
 #
-# The matrix builds the four services the cooperation tests start: identity + workforce
-# (EmployeeReplicationIT) and leave + scheduling (LeaveApprovalSagaIT, P3.1).
+# When a suite does run, it runs whole: the images are built in parallel by a matrix, passed to the
+# test jobs as artifacts (each build `docker save`s, the test job `docker load`s) — also the
+# data-sharing demonstration in docs/ci-demo.md.
+#
+# Branch protection should require the aggregate `system-tests` check next to `ci`; see
+# docs/course-requirements.md.
 name: system-tests
 
 on:
+  pull_request:
   push:
     branches: [main]
   schedule:
@@ -22,49 +34,177 @@ on:
 
 permissions:
   contents: read
+  # dorny/paths-filter reads the changed files of a pull request through the API.
+  pull-requests: read
 
 concurrency:
-  group: system-tests-${{ github.ref }}
+  group: system-tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # The tag ServiceContainer.java and the Compose image overrides below expect.
+  SERVICE_IMAGE_TAG: ci
+
 jobs:
+  # Decides which suites this change can affect, and therefore which images they need.
+  changes:
+    name: detect impact
+    runs-on: ubuntu-latest
+    outputs:
+      cooperation: ${{ steps.plan.outputs.cooperation }}
+      e2e: ${{ steps.plan.outputs.e2e }}
+      images: ${{ steps.plan.outputs.images }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Only a pull request has a meaningful diff base; push, schedule and manual runs test everything.
+      - id: paths
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            identity: ['services/identity-service/**']
+            workforce: ['services/workforce-service/**']
+            scheduling: ['services/scheduling-service/**']
+            leave: ['services/leave-service/**']
+            ai: ['services/ai-service/**']
+            notification: ['services/notification-service/**']
+            audit: ['services/audit-service/**']
+            frontend: ['frontend/**']
+            contracts: ['contracts/**']
+            harness: ['tests/cooperation/**']
+            runtime:
+              - 'docker-compose.microservices.yml'
+              - 'docker-compose.ports.yml'
+              - 'scripts/seed-dev.sh'
+              - 'services/workforce-service/seed/**'
+            workflow: ['.github/workflows/system-tests.yml']
+
+      # Map "what changed" to "which suite must run" and "which images those suites need".
+      - id: plan
+        env:
+          # A change here can alter cross-service behaviour, so both suites are candidates.
+          COOPERATION_KEYS: identity workforce scheduling leave ai contracts harness runtime workflow
+          E2E_KEYS: identity workforce scheduling leave frontend notification audit contracts harness runtime workflow
+          COOPERATION_IMAGES: identity-service workforce-service scheduling-service leave-service ai-service
+          E2E_IMAGES: frontend identity-service workforce-service scheduling-service leave-service notification-service audit-service
+        run: |
+          set -euo pipefail
+
+          changed='${{ steps.paths.outputs.changes }}'
+          touched() {
+            case " $changed " in *"\"$1\""*) return 0 ;; *) return 1 ;; esac
+          }
+          any_touched() {
+            for key in $1; do touched "$key" && return 0; done
+            return 1
+          }
+
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            cooperation=true
+            e2e=true
+            reason="Not a pull request, so the whole system suite runs."
+          elif [ -z "$changed" ] || [ "$changed" = "[]" ]; then
+            cooperation=false
+            e2e=false
+            reason="No path this pipeline watches changed: no system test can be affected."
+          else
+            if any_touched "$COOPERATION_KEYS"; then cooperation=true; else cooperation=false; fi
+            if any_touched "$E2E_KEYS"; then e2e=true; else e2e=false; fi
+            reason="Changed paths: ${changed}"
+          fi
+
+          images=""
+          if [ "$cooperation" = "true" ]; then images="$COOPERATION_IMAGES"; fi
+          if [ "$e2e" = "true" ]; then images="$images $E2E_IMAGES"; fi
+          unique=""
+          for image in $images; do
+            case " $unique " in *" $image "*) continue ;; esac
+            unique="${unique:+$unique }$image"
+          done
+          matrix="["
+          separator=""
+          for image in $unique; do
+            matrix="${matrix}${separator}\"${image}\""
+            separator=","
+          done
+          matrix="${matrix}]"
+
+          echo "cooperation=$cooperation" >> "$GITHUB_OUTPUT"
+          echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
+          echo "images=$matrix" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### system tests: impact"
+            echo
+            echo "| suite | runs |"
+            echo "|---|---|"
+            echo "| cooperation tests | $cooperation |"
+            echo "| browser e2e | $e2e |"
+            echo
+            echo "$reason"
+            echo
+            echo "Images built for this run: \`$matrix\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # One matrix row per image the selected suites need, so services no suite touches are not rebuilt.
   build-images:
     name: build image (${{ matrix.service }})
+    needs: changes
+    if: needs.changes.outputs.images != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        service: [identity-service, workforce-service, leave-service, scheduling-service, ai-service]
+        service: ${{ fromJSON(needs.changes.outputs.images) }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+
+      # The UI is built with VITE_API_BASE_URL=/api/v1, so it talks to the gateway, not to a service.
+      - name: Build the frontend image
+        if: matrix.service == 'frontend'
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          file: frontend/Dockerfile.microservices
+          load: true
+          tags: shift-happens/frontend:${{ env.SERVICE_IMAGE_TAG }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+
       - name: Build the service image
+        if: matrix.service != 'frontend'
         uses: docker/build-push-action@v6
         with:
           context: services/${{ matrix.service }}
           # Swagger UI serves the hand-written contract, which lives outside the service directory.
           build-contexts: contracts=contracts
           load: true
-          tags: shift-happens/${{ matrix.service }}:ci
+          tags: shift-happens/${{ matrix.service }}:${{ env.SERVICE_IMAGE_TAG }}
+          # Same cache scope as the `images` matrix in ci.yml, so a warm cache is shared.
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
-      - name: Export the image for the test job
-        run: docker save shift-happens/${{ matrix.service }}:ci | gzip > ${{ matrix.service }}.tgz
-      - name: Share the image with the test job
+
+      - name: Export the image for the test jobs
+        run: docker save shift-happens/${{ matrix.service }}:${{ env.SERVICE_IMAGE_TAG }} | gzip > ${{ matrix.service }}.tgz
+      - name: Share the image with the test jobs
         uses: actions/upload-artifact@v4
         with:
           name: image-${{ matrix.service }}
           path: ${{ matrix.service }}.tgz
           retention-days: 1
 
+  # Real service images plus RabbitMQ on one Docker network; asserts the event flows and the saga,
+  # including its compensation path.
   cooperation-tests:
     name: cooperation tests
-    needs: build-images
+    needs: [changes, build-images]
+    if: needs.changes.outputs.cooperation == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      SERVICE_IMAGE_TAG: ci
       # A missing image must fail, not silently skip, so a broken run cannot look green.
       COOPERATION_REQUIRE_IMAGES: 'true'
     steps:
@@ -104,3 +244,120 @@ jobs:
         run: |
           docker ps -a
           docker images
+
+  # The same business flows docs/manual-testing.md §8 walks by hand, against the Compose stack with
+  # the images built above: login, employee + job role, shift + assignment, swap approve/reject,
+  # leave approve (the saga releases the shift) and leave reject.
+  browser-e2e:
+    name: browser e2e (Playwright)
+    needs: [changes, build-images]
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      # The demo data the suite signs in with: the seeded Administrator gets a first password,
+      # seed-dev.sh spreads SEED_DEMO_PASSWORD over the demo accounts, and the suite logs in as the
+      # seeded Manager sofie.jensen@shift-happens.example.
+      BOOTSTRAP_ADMIN_EMAIL: admin@shift-happens.example
+      BOOTSTRAP_ADMIN_PASSWORD: ci-bootstrap-admin-password
+      SEED_DEMO_PASSWORD: Demo1234!
+      E2E_PASSWORD: Demo1234!
+      E2E_BASE_URL: https://localhost:8443
+      E2E_BROWSER_CHANNEL: chromium
+      # Every application image comes from the matrix job; Compose only pulls the infrastructure.
+      FRONTEND_IMAGE: shift-happens/frontend:ci
+      IDENTITY_IMAGE: shift-happens/identity-service:ci
+      WORKFORCE_IMAGE: shift-happens/workforce-service:ci
+      SCHEDULING_IMAGE: shift-happens/scheduling-service:ci
+      LEAVE_IMAGE: shift-happens/leave-service:ci
+      NOTIFICATION_IMAGE: shift-happens/notification-service:ci
+      AUDIT_IMAGE: shift-happens/audit-service:ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the images built in parallel
+        uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          merge-multiple: true
+          path: images
+      - name: Load the images into Docker
+        run: |
+          ls -lh images
+          for image in images/*.tgz; do gzip -dc "$image" | docker load; done
+          docker images
+
+      # The gateway publishes https://localhost:8443 (Caddy, self-signed) and routes to the services
+      # listed here. --no-build is deliberate: a missing image must fail here, not be rebuilt.
+      # --wait-timeout turns a service that never becomes healthy into this job's failure with its
+      # own message, instead of running into the job timeout.
+      - name: Start the stack the browser drives
+        run: |
+          docker compose -f docker-compose.microservices.yml --profile app up -d --wait --wait-timeout 420 --no-build \
+            api-gateway frontend identity-service workforce-service \
+            scheduling-command scheduling-query leave-command leave-query \
+            notification-service audit-service
+
+      # Workforce is the only database written directly; the other copies arrive through events.
+      - name: Seed the demo data
+        run: scripts/seed-dev.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install the frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Install the browser
+        working-directory: frontend
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Browser end-to-end tests (full stack)
+        working-directory: frontend
+        run: npm run e2e
+
+      - name: Upload the Playwright report and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Stack diagnostics on failure
+        if: failure()
+        run: |
+          docker compose -f docker-compose.microservices.yml --profile app ps
+          docker compose -f docker-compose.microservices.yml --profile app logs --tail 200
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f docker-compose.microservices.yml --profile app down -v
+
+  # Always runs, even when a suite was skipped, so branch protection can require this single check
+  # next to `ci`: a skipped suite is fine, a failed image build or a red suite fails the gate.
+  system-tests:
+    name: system-tests
+    needs: [changes, build-images, cooperation-tests, browser-e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail when a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - name: Summary
+        run: |
+          {
+            echo "### system tests"
+            echo
+            echo "| job | result |"
+            echo "|---|---|"
+            echo "| impact selection | ${{ needs.changes.result }} |"
+            echo "| images | ${{ needs.build-images.result }} |"
+            echo "| cooperation tests | ${{ needs.cooperation-tests.result }} |"
+            echo "| browser e2e | ${{ needs.browser-e2e.result }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
