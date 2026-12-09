@@ -87,10 +87,13 @@ Only `GET /health`. The suggestions reach the frontend through Scheduling's Grap
 `[A-Za-z0-9._:-]` characters) or generates a UUID, puts it in the MDC as `correlationId`, and echoes
 it on the response. Every log line prints it (`logging.pattern.correlation`). The understaffed event's `correlationId` is in the MDC while it is handled and is copied into `ai.replacement.suggested.v1`.
 
-Security (P1.7): `GET /health` is public; any other path needs a Bearer JWT from identity-service, validated
-against the JWKS at `JWT_JWKS_URL` (cached) with `iss` and `exp` checked. The service has no other endpoint
-today, so the general rules of `contracts/README.md` apply to whatever is added: `GET` needs any valid token,
-writes need `Administrator` or `Manager`. `SecurityRulesTest` covers this without containers.
+Security (P1.7): `GET /health` and `GET /info` are public; any other path needs a Bearer JWT from
+identity-service, validated against the JWKS at `JWT_JWKS_URL` (cached) with `iss` and `exp` checked.
+`/info` reports the build version (Maven `build-info`, see `docs/versioning.md`) and exposes nothing else;
+it is public for the same reason `/health` is — an ops endpoint a probe or a human can call without a
+token. The service has no other endpoint today, so the general rules of `contracts/README.md` apply to
+whatever is added: `GET` needs any valid token, writes need `Administrator` or `Manager`.
+`SecurityRulesTest` covers this without containers, and `AiServiceApplicationIT` covers it with them.
 
 ## Done when
 - [x] Tests cover rejected candidate IDs and fallback for malformed model output.

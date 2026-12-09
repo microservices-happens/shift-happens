@@ -130,17 +130,30 @@ class AiServiceApplicationIT {
     }
 
     @Test
-    void everythingButHealthNeedsAValidToken() {
-        var anonymous = http.getForEntity("/info", String.class);
-        var forged = http.exchange("/info", HttpMethod.GET,
+    void everythingButHealthAndInfoNeedsAValidToken() {
+        // /v1/suggestions is not an endpoint (this service has no browser API), but the chain still
+        // requires a token for any GET, so it answers the "is the API protected?" question.
+        var anonymous = http.getForEntity("/v1/suggestions", String.class);
+        var forged = http.exchange("/v1/suggestions", HttpMethod.GET,
                 new HttpEntity<>(TestJwks.bearer(TestJwks.tokenSignedByAnotherKey(1, "Administrator"))), String.class);
-        var employee = http.exchange("/info", HttpMethod.GET,
+        var employee = http.exchange("/v1/suggestions", HttpMethod.GET,
                 new HttpEntity<>(TestJwks.bearer(TestJwks.employee(7))), String.class);
 
         assertThat(anonymous.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(anonymous.getHeaders().getContentType().toString()).contains("application/problem+json");
         assertThat(forged.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(employee.getStatusCode()).isEqualTo(HttpStatus.OK);
+        // A valid token passes the chain; there is no such handler, so the answer is 404 and not 401.
+        assertThat(employee.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void infoIsPublicAndReportsTheRunningVersion() {
+        // docs/versioning.md: build-info makes /info the answer to "which version is this container?",
+        // and it must not need a token - like /health, it is an ops endpoint.
+        var response = http.getForEntity("/info", String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).contains("\"build\"").contains("\"version\"");
     }
 
     @Test

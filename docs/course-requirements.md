@@ -37,7 +37,7 @@ Status key: **Met** means implemented and demonstrable from the repository; **Pa
 | Logging and monitoring suitable for distributed systems | Met | Every service has Micrometer `/prometheus`; Prometheus, Loki, Promtail, Grafana and cAdvisor run in Compose; the provisioned dashboard covers RED metrics, queues, DLQ, JVM and KEDA. Correlation IDs are in MDC and logs. Distributed tracing is **not** required by this course description and is still future work. |
 | Containerized services | Met | Dockerfile per service, frontend and email-function; Compose `app` profile. |
 | Clear deployment architecture | Met | `docker-compose.microservices.yml`, `kubernetes/` plain manifests, README installation procedure and architecture diagrams. |
-| CI/CD runs unit, integration and system-level cooperation tests | Met, with a gate caveat | `ci.yml` runs Surefire + Failsafe Testcontainers tests for every changed service. `system-tests.yml` builds real service images and runs `tests/cooperation` automatically on main, nightly and manual runs. The separate `system-tests` workflow is not a dependency of the aggregate `ci` check; see the action below. |
+| CI/CD runs unit, integration and system-level cooperation tests | Met | `ci.yml` runs Surefire + Failsafe Testcontainers tests for every changed service. `system-tests.yml` runs the cross-service suites on a pull request whose change can affect them: a `changes` job selects by impact, builds only the images the selected suites need, then runs `tests/cooperation` and the Playwright business walk (`frontend/e2e`) against them. It also runs on every push to `main`, nightly and on demand, and the aggregate `system-tests` job is the check to require next to `ci`. |
 | Local LLM is allowed | Met | Ollama `llama3.2:1b` in Compose/Kubernetes; AI times out to a rule-based ranking. |
 | Serverless function | Met | `email-function` consumes `email.send` as a KEDA ScaledJob; `EmailFunctionIT` and `kubernetes/autoscaling/keda.yaml`. |
 
@@ -46,8 +46,9 @@ Status key: **Met** means implemented and demonstrable from the repository; **Pa
 | Course requirement | Status | Evidence |
 |---|---|---|
 | Source code versioning | Met | Git/GitHub monorepo, branches, conventional commits, PR template; history is the contribution evidence. |
-| Database versioning | Met | Flyway migrations per Postgres service; Mongo read models are rebuildable from events. |
-| REST API versioning | Met | Every REST path is under `/v1`; the gateway exposes `/api/v1`; breaking changes use `/v2` according to `contracts/README.md`. |
+| Release versioning | Met | One semantic version per deployable in the manifest that owns it (each service pom, `email-function`, `frontend/package.json`), released with `scripts/release.sh` and the annotated tag `<service>/v<version>`; images are tagged `:<version>`, `:<sha>` and `:main`, each running container reports that version at the public `GET /info` (Maven `build-info`), and `scripts/verify-versions.sh` fails `ci` when a deployable, the tag `kubernetes/` pins, the OpenAPI `info.version` and its `/vN` paths, or an event type's `.vN` suffix disagree. See `docs/versioning.md`. |
+| Database versioning | Met | Flyway migrations per Postgres service, forward-only (`V1__init.sql`, ...); Mongo read models are rebuildable from events. |
+| REST API versioning | Met | Every REST path is under `/v1`; the gateway exposes `/api/v1`; breaking changes use `/v2` according to `contracts/README.md`. GraphQL is not versioned (`@deprecated` fields) and events carry `.vN` in the event type, both documented in the same place. |
 
 ## 5. Testing requirements
 
@@ -56,9 +57,9 @@ Status key: **Met** means implemented and demonstrable from the repository; **Pa
 | Automated unit tests per service | Met | Domain tests under every `services/*/src/test/java`; Surefire is part of `mvn verify`. |
 | Integration tests for API, messaging and database | Met | Failsafe `*IT` tests use Testcontainers for PostgreSQL, MongoDB and RabbitMQ; covers REST/GraphQL, outbox and consumer behavior. |
 | Security testing | Met | 401/403 matrices, expired/forged tokens, OIDC unknown email, idempotency replay and ownership tests. |
-| Cooperation test between two or more services | Met | `tests/cooperation`: EmployeeReplicationIT, LeaveApprovalSagaIT and SchedulingAiIT start real service containers plus RabbitMQ. |
+| Cooperation test between two or more services | Met | `tests/cooperation`: EmployeeReplicationIT, LeaveApprovalSagaIT and SchedulingAiIT start real service containers plus RabbitMQ, and `system-tests.yml` runs them on pull requests that can affect them. |
 | Static analysis in CI/CD | Met | CodeQL workflow; Trivy image scan (blocking when `TRIVY_EXIT_CODE=1`); SonarQube job when `SONAR_TOKEN` is configured. |
-| Test failures fail the pipeline | Met, with a gate caveat | Surefire/Failsafe failures fail `ci.yml`; cooperation-test failures fail `system-tests.yml`. Branch protection should require both `ci` and `system-tests` on main. |
+| Test failures fail the pipeline | Met | Surefire/Failsafe failures fail `ci.yml`; cooperation-test and Playwright failures fail `system-tests.yml`, whose aggregate `system-tests` job is the check to require on `main` next to `ci`. |
 
 ## 6. Documentation requirements
 
@@ -82,7 +83,9 @@ Status key: **Met** means implemented and demonstrable from the repository; **Pa
 
 These are evidence/operations actions, not new product features:
 
-1. **Make the cooperation workflow a required check.** In GitHub branch protection, require `system-tests` in addition to `ci` on `main`, or document that main is protected by both workflows. `system-tests.yml` already runs automatically on `main` and nightly.
+1. **Make the aggregate system-test check required.** In GitHub branch protection (or a ruleset),
+   require `system-tests` in addition to `ci` on `main`. Both workflows already run on every pull
+   request that can affect them, so the remaining step is turning the red run into a blocked merge.
 2. **Kubernetes is running.** The full stack was applied with `kubectl apply -f kubernetes/namespace.yaml` and `kubectl apply -n shift-happens -R -f kubernetes/`; all pods are Ready and the gateway/login/seed checks pass. Capture those screenshots for the report. The primary entry point is the `api-gateway` NodePort `30443`; ingress-nginx is optional.
 3. **If ingress-nginx is used**, fix or avoid the optional `kubernetes/ingress.yaml` leave route: it currently sends all leave paths to `leave-command`, including GETs. The supported Caddy `api-gateway` path already routes GETs to `leave-query`.
 4. **Optional static-analysis evidence:** set `SONAR_TOKEN` and `TRIVY_EXIT_CODE=1` in repository variables; CodeQL and the test gates already run without them.

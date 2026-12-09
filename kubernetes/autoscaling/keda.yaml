@@ -72,7 +72,7 @@ spec:
         restartPolicy: Never
         containers:
           - name: email-function
-            image: ghcr.io/microservices-happens/email-function:main
+            image: ghcr.io/microservices-happens/email-function:1.0.0
             resources:
               requests:
                 cpu: 50m

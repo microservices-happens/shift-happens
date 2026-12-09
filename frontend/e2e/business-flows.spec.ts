@@ -3,6 +3,7 @@ import {
   futureDate,
   gotoUntilOption,
   gotoUntilRow,
+  gotoUntilRowText,
   gotoUntilText,
   login,
   pickOption,
@@ -125,7 +126,10 @@ test('a swap is requested from the assignment and a manager approves it', async 
   await swapRow.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(page.getByText(/Approved swap \d+/)).toBeVisible();
 
-  await gotoUntilText(page, '/shift-assignments', shiftName, 'Ida Hansen');
+  // Approving moves the assignment to the colleague who took it over (employeeToId, status SWAPPED),
+  // so this row must show the swap target - not the original employee, and not any seeded name.
+  await gotoUntilRowText(page, '/shift-assignments', shiftName, swapTargetLastName);
+  await expect(page.locator('tr', { hasText: shiftName })).not.toContainText(employeeLastName);
 });
 
 test('a swap can be rejected and leaves the assignment with its employee', async ({ page }) => {
@@ -159,8 +163,9 @@ test('a swap can be rejected and leaves the assignment with its employee', async
   await swapRow.getByRole('button', { name: 'Reject', exact: true }).click();
   await expect(page.getByText(/Rejected swap \d+/)).toBeVisible();
 
-  await gotoUntilText(page, '/shift-assignments', rejectShift, employeeLastName);
-  await expect(page.locator('tr', { hasText: rejectShift })).not.toContainText('Emma Pedersen');
+  // Rejecting leaves the assignment with the employee who had it; the colleague never gets it.
+  await gotoUntilRowText(page, '/shift-assignments', rejectShift, employeeLastName);
+  await expect(page.locator('tr', { hasText: rejectShift })).not.toContainText(swapTargetLastName);
 });
 
 test('a leave type is created with a balance and a request is approved', async ({ page }) => {

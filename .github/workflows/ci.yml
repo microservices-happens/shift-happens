@@ -1,12 +1,14 @@
-# The CI gate for every pull request and for main. One workflow, one required check: `ci`.
+# The CI gate for every pull request and for main. One workflow, one required check: `ci`
+# (its sibling `system-tests.yml` is the other required check, for the cross-service suites).
 #
-#   changes ──┬─► tests     (matrix: every changed service, unit + integration tests)
-#             ├─► images    (matrix: every changed service, build + Trivy scan; on main: push to GHCR)
-#             ├─► contracts (only when contracts/ changed)
-#             ├─► frontend  (only when frontend/ changed)
-#             └─► sonar     (SonarQube Cloud scan + quality gate; skips without SONAR_TOKEN)
-#                    │
-#                    └─► ci    (aggregate; always runs, so require THIS check on main)
+#   changes ──┬─► tests      (matrix: every changed service, unit + integration tests)
+#             ├─► images     (matrix: every changed service, build + Trivy scan; on main: push to GHCR)
+#             ├─► contracts  (only when contracts/ changed)
+#             ├─► frontend   (only when frontend/ changed)
+#             ├─► versioning (semver of every deployable == the tag kubernetes/ pins, docs/versioning.md)
+#             └─► sonar      (SonarQube Cloud scan + quality gate; skips without SONAR_TOKEN)
+#                     │
+#                     └─► ci (aggregate; always runs, so require THIS check on main)
 #
 # A contract change affects every service, because every service implements or consumes a contract.
 #
@@ -165,6 +167,20 @@ jobs:
       - uses: docker/setup-qemu-action@v3
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
       - uses: docker/setup-buildx-action@v3
+
+      # The semantic version that owns the release of this image (docs/versioning.md). The same value
+      # is what kubernetes/ pins, and scripts/verify-versions.sh keeps the two in step.
+      - id: version
+        name: Read the release version
+        run: |
+          manifest="${{ contains(matrix.service, 'function') && 'functions' || 'services' }}/${{ matrix.service }}/pom.xml"
+          version="$(awk '/<\/parent>/ { after = 1 }
+                          after && match($0, /<version>[^<]+<\/version>/) {
+                              print substr($0, RSTART + 9, RLENGTH - 19); exit
+                          }' "$manifest")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "### ${{ matrix.service }} $version" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build the image
         uses: docker/build-push-action@v6
         with:
@@ -172,14 +188,22 @@ jobs:
           # Swagger UI serves the hand-written contract, which lives outside the service directory.
           build-contexts: contracts=contracts
           load: true
-          tags: ghcr.io/${{ github.repository_owner }}/${{ matrix.service }}:${{ github.sha }}
+          # The version is the release identity; the SHA makes any commit traceable.
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.service }}:${{ steps.version.outputs.version }}
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.service }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.title=${{ matrix.service }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
 
       - name: Scan the image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ghcr.io/${{ github.repository_owner }}/${{ matrix.service }}:${{ github.sha }}
+          image-ref: ghcr.io/${{ github.repository_owner }}/${{ matrix.service }}:${{ steps.version.outputs.version }}
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           format: table
@@ -190,7 +214,8 @@ jobs:
           exit-code: ${{ vars.TRIVY_EXIT_CODE || '0' }}
 
       # Only main publishes (push or manual run). Multi-platform so the same image runs on the
-      # Windows (amd64) and Apple Silicon (arm64) Kubernetes clusters. kubernetes/ deploys :main.
+      # Windows (amd64) and Apple Silicon (arm64) Kubernetes clusters. kubernetes/ pins the version
+      # tag; :main is a moving convenience pointer and is never deployed.
       - name: Log in to GHCR
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: docker/login-action@v3
@@ -209,8 +234,14 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.service }}:${{ steps.version.outputs.version }}
             ghcr.io/${{ github.repository_owner }}/${{ matrix.service }}:${{ github.sha }}
             ghcr.io/${{ github.repository_owner }}/${{ matrix.service }}:main
+          labels: |
+            org.opencontainers.image.title=${{ matrix.service }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
 
@@ -271,7 +302,15 @@ jobs:
       - name: Build
         run: npm run build
 
-      # Same publishing rule as the services: main only, amd64 + arm64, tagged :<sha> and :main.
+      # Same publishing rule as the services: main only, amd64 + arm64, tagged with the release
+      # version, the SHA and the moving :main pointer (docs/versioning.md).
+      - id: version
+        name: Read the release version
+        # package.json is the version manifest for the UI; scripts/verify-versions.sh pins it in kubernetes/.
+        run: |
+          version=$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n 1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "### frontend $version" >> "$GITHUB_STEP_SUMMARY"
       - uses: docker/setup-qemu-action@v3
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
       - uses: docker/setup-buildx-action@v3
@@ -292,10 +331,28 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
+            ghcr.io/${{ github.repository_owner }}/frontend:${{ steps.version.outputs.version }}
             ghcr.io/${{ github.repository_owner }}/frontend:${{ github.sha }}
             ghcr.io/${{ github.repository_owner }}/frontend:main
+          labels: |
+            org.opencontainers.image.title=frontend
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,scope=frontend,mode=max
+
+  # The release versioning rule from docs/versioning.md, checked on every run: each deployable
+  # declares a semantic version and every kubernetes/ manifest pins exactly that tag. A service that
+  # is bumped without re-pinning its manifests (or the reverse) fails here, not in the cluster.
+  versioning:
+    name: versioning
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the release versions
+        run: bash scripts/verify-versions.sh
 
   # Static analysis of the whole monorepo in ONE SonarQube Cloud project (sonar-project.properties).
   # Skips cleanly (green) when SONAR_TOKEN or the project variables are missing, e.g. on fork and
@@ -350,11 +407,13 @@ jobs:
             -Dsonar.qualitygate.wait=true
             -Dsonar.qualitygate.timeout=300
 
-  # Always runs, even when a path filter skipped the other jobs. This is the single required check on
-  # main (docs/implementation-plan.md section 3): a skipped job is fine, a failed one fails the gate.
+  # Always runs, even when a path filter skipped the other jobs, so `ci` is the check to require for
+  # the per-service work on main (docs/implementation-plan.md section 3): a skipped job is fine, a
+  # failed one fails the gate. The cross-service suites have their own aggregate check in
+  # system-tests.yml, which branch protection should require as well.
   ci:
     name: ci
-    needs: [changes, tests, images, contracts, frontend, sonar]
+    needs: [changes, tests, images, contracts, frontend, versioning, sonar]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -372,5 +431,6 @@ jobs:
             echo "| images | ${{ needs.images.result }} |"
             echo "| contracts | ${{ needs.contracts.result }} |"
             echo "| frontend | ${{ needs.frontend.result }} |"
+            echo "| versioning | ${{ needs.versioning.result }} |"
             echo "| sonarqube | ${{ needs.sonar.result }} |"
           } >> "$GITHUB_STEP_SUMMARY"
